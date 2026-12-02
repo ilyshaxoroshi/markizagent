@@ -2161,7 +2161,7 @@ def main(argv: list[str] | None = None) -> None:
 
     parser = argparse.ArgumentParser(
         prog="markizagent",
-        description="MarkizAgent — a terminal coding agent.",
+        description="MarkizAgent - a terminal coding agent.",
     )
     parser.add_argument("-w", "--workspace", help="Workspace directory (default: cwd)")
     parser.add_argument("-m", "--model", help="Model name (overrides MARKIZ_MODEL)")

@@ -5,8 +5,10 @@ uv sync
 uv pip install pyinstaller
 
 pyinstaller --noconfirm --clean --onefile --name markizagent `
-    --distpath dist --workpath build --specpath build `
-    --add-data "markizagent\app.tcss;markizagent" `
+    --distpath "$PSScriptRoot\dist" `
+    --workpath "$PSScriptRoot\build" `
+    --specpath "$PSScriptRoot\build" `
+    --add-data "$PSScriptRoot\markizagent\app.tcss;markizagent" `
     --hidden-import tkinter --hidden-import tkinter.filedialog `
     --collect-all textual `
     --copy-metadata textual --copy-metadata openai --copy-metadata rich `
