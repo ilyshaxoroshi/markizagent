@@ -1283,18 +1283,18 @@ class MarkizApp(App[None]):
 
     def _refresh_gradient(self) -> None:
         try:
-            self.query_one("#brand", Static).update(self._brand())
+            self.query_one("#brand", Static).update(self._brand(), layout=False)
         except Exception:
             pass
         if self._splash_art is not None:
             try:
-                self._splash_art.update(self._gradient_art())
+                self._splash_art.update(self._gradient_art(), layout=False)
             except Exception:
                 pass
         if self._splash_name is not None:
             try:
                 width = len(ART_LINES[0]) if self.size.width >= 76 else 0
-                self._splash_name.update(self._splash_name_text(width))
+                self._splash_name.update(self._splash_name_text(width), layout=False)
             except Exception:
                 pass
 
