@@ -1,7 +1,7 @@
 [project]
 name = "markizagent"
 version = "1.7.0"
-description = "MarkizAgent вЂ” a terminal AI coding agent with a beautiful TUI"
+description = "MarkizAgent — a terminal AI coding agent with a beautiful TUI"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
