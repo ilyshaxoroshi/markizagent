@@ -4,6 +4,8 @@ A terminal coding agent with a beautiful TUI. Chat in plain language — it read
 creates, edits, moves and deletes files in your workspace, searches the project
 and runs shell commands.
 
+Open source under the MIT license.
+
 ```
 ▌ markizagent   1.7.0                                  ready
 D:\projects\my-app              deepseek-chat · api.deepseek.com
@@ -182,3 +184,7 @@ API-ключ, проверь base URL и модель, нажми Enter.
 - Агент не имеет доступа в интернет, кроме API модели.
 - API-ключи из `F3` лежат в `~/.markizagent/accounts.json` в открытом виде —
   это локальный файл, не коммить его и не пересылай.
+
+## Лицензия
+
+MIT. См. [LICENSE](LICENSE).
