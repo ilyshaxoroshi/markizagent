@@ -1,0 +1,597 @@
+/* MarkizAgent — ink & amber. One accent, no boxes inside boxes. */
+
+Screen {
+    background: #0c0c0e;
+    color: #e8e4db;
+}
+
+* {
+    scrollbar-size: 1 1;
+    scrollbar-color: #3a362e;
+    scrollbar-background: #0c0c0e;
+}
+
+/* ── header ──────────────────────────────────────────────────────────── */
+
+#header-top {
+    height: 1;
+    padding: 0 2;
+    background: transparent;
+}
+
+#brand {
+    width: 1fr;
+    height: 1;
+    content-align: left middle;
+}
+
+#state {
+    width: auto;
+    height: 1;
+    content-align: right middle;
+}
+
+#header-sub {
+    height: 2;
+    padding: 0 2;
+    margin-bottom: 1;
+    border-bottom: solid #242220;
+}
+
+#path {
+    width: 1fr;
+    height: 1;
+    content-align: left middle;
+}
+
+#meta {
+    width: auto;
+    height: 1;
+    content-align: right middle;
+}
+
+/* ── transcript ──────────────────────────────────────────────────────── */
+
+#chat {
+    height: 1fr;
+    padding: 1 2;
+    background: transparent;
+}
+
+.role {
+    height: 2;
+    border-top: solid #242220;
+    margin-top: 1;
+    padding: 0 1;
+    color: #57534a;
+}
+
+.role.user {
+    content-align: right middle;
+}
+
+.role.bot {
+    content-align: left middle;
+}
+
+Markdown.msg.user MarkdownBlock {
+    text-align: right;
+}
+
+Markdown.msg.user MarkdownFence {
+    text-align: left;
+}
+
+Markdown.msg {
+    height: auto;
+    max-width: 132;
+    margin: 0;
+    padding: 0 2;
+    background: transparent;
+}
+
+Markdown.msg.user,
+Markdown.msg.bot {
+    background: transparent;
+    border: none;
+}
+
+.welcome {
+    height: auto;
+    padding: 1 2;
+    margin: 0 0 1 0;
+    background: transparent;
+    color: #8e897f;
+}
+
+/* ── splash ──────────────────────────────────────────────────────────── */
+
+.splash-wrap {
+    height: auto;
+    margin: 2 0 2 0;
+    align-horizontal: center;
+    background: transparent;
+}
+
+.splash-art {
+    width: auto;
+    height: auto;
+    margin-bottom: 1;
+    background: transparent;
+}
+
+.splash-name {
+    width: auto;
+    height: auto;
+    background: transparent;
+}
+
+.splash-tagline {
+    width: auto;
+    height: auto;
+    margin-bottom: 2;
+    background: transparent;
+}
+
+.splash-info {
+    width: auto;
+    height: auto;
+    background: transparent;
+}
+
+.notice {
+    height: auto;
+    padding: 0 2;
+    margin: 0 0 1 0;
+    background: transparent;
+}
+
+.attach-note {
+    content-align: right middle;
+}
+
+.tool {
+    height: auto;
+    padding: 0 2;
+    margin: 0;
+    background: transparent;
+}
+
+/* ── markdown content ────────────────────────────────────────────────── */
+
+MarkdownH1 {
+    background: transparent;
+    color: #e8e4db;
+    text-style: bold;
+    content-align: left middle;
+    margin: 1 0 0 0;
+}
+
+MarkdownH2,
+MarkdownH3,
+MarkdownH4,
+MarkdownH5,
+MarkdownH6 {
+    background: transparent;
+    color: #e8e4db;
+    text-style: bold;
+}
+
+MarkdownBlockQuote {
+    background: transparent;
+    border-left: solid #33302a;
+    color: #8e897f;
+    padding: 0 1;
+}
+
+MarkdownFence {
+    background: #141311;
+    border-left: solid #33302a;
+    padding: 0 1;
+    color: #d8d3c9;
+    scrollbar-size: 0 0;
+}
+
+MarkdownBullet {
+    color: #e0a458;
+}
+
+MarkdownTable {
+    background: transparent;
+}
+
+/* ── composer ────────────────────────────────────────────────────────── */
+
+#attachment-bar {
+    height: auto;
+    padding: 0 6;
+    margin: 0;
+    display: none;
+    background: transparent;
+}
+
+#input-row {
+    height: 3;
+    margin: 1 2 0 2;
+    border: solid #33302a;
+    padding: 0 1;
+    background: #0f0f10;
+}
+
+#input-row:focus-within {
+    border: solid #e0a458;
+}
+
+#caret {
+    width: 2;
+    height: 1;
+    content-align: left middle;
+    color: #e0a458;
+    text-style: bold;
+}
+
+#prompt {
+    width: 1fr;
+    height: 1;
+    border: none;
+    padding: 0;
+    background: transparent;
+}
+
+#prompt:focus {
+    background: transparent;
+}
+
+#attach-btn,
+#stop-btn {
+    width: auto;
+    height: 1;
+    padding: 0 1;
+    content-align: center middle;
+    background: transparent;
+}
+
+#attach-btn {
+    color: #8e897f;
+}
+
+#attach-btn:hover {
+    color: #e0a458;
+    background: #1b1916;
+}
+
+#stop-btn {
+    color: #d5796a;
+    display: none;
+}
+
+#stop-btn:hover {
+    color: #e8e4db;
+    background: #1b1916;
+}
+
+#hint-row {
+    height: 3;
+    padding: 1 4;
+    background: transparent;
+}
+
+#hint {
+    width: 1fr;
+    height: 1;
+    content-align: left middle;
+}
+
+#approvals {
+    width: auto;
+    height: 1;
+    content-align: right middle;
+}
+
+.thinking {
+    height: 1;
+    padding: 0 2;
+    margin: 0;
+    background: transparent;
+}
+
+/* ── modals ──────────────────────────────────────────────────────────── */
+
+ConfirmScreen,
+HelpScreen,
+ModelPickerScreen,
+AttachScreen,
+ProvidersScreen,
+ProviderFormScreen {
+    align: center middle;
+    background: #000000 65%;
+}
+
+.dialog {
+    width: 70;
+    max-width: 92%;
+    height: auto;
+    padding: 1 2;
+    background: #121110;
+    border: solid #33302a;
+}
+
+.dialog-title {
+    text-style: bold;
+    color: #e8e4db;
+    margin-bottom: 1;
+}
+
+.dialog-body {
+    color: #8e897f;
+    margin-bottom: 1;
+    max-height: 12;
+    overflow-y: auto;
+}
+
+.dialog-actions {
+    height: auto;
+    align-horizontal: right;
+}
+
+.dialog-actions Button,
+.dialog-help Button {
+    height: 3;
+    min-width: 10;
+    border: none !important;
+    background: #1b1916 !important;
+    color: #8e897f !important;
+    text-style: none !important;
+    margin-left: 1;
+}
+
+.dialog-actions Button:hover,
+.dialog-help Button:hover {
+    background: #26231e !important;
+    color: #e8e4db !important;
+    text-style: none !important;
+}
+
+.dialog-actions Button:focus,
+.dialog-help Button:focus {
+    background: #2b2721 !important;
+    color: #e8e4db !important;
+    border: none !important;
+    text-style: bold !important;
+}
+
+#approve,
+#approve:hover,
+#approve:focus {
+    color: #d5796a !important;
+}
+
+#cancel,
+#cancel:hover,
+#cancel:focus {
+    color: #8e897f !important;
+}
+
+.dialog-help {
+    width: 84;
+    max-width: 94%;
+    max-height: 88%;
+}
+
+.help {
+    height: auto;
+    max-height: 28;
+    overflow-y: auto;
+    margin-bottom: 1;
+    background: transparent;
+}
+
+.dialog-help Button {
+    height: 3;
+    min-width: 10;
+    border: none !important;
+    background: #1b1916 !important;
+    color: #8e897f !important;
+}
+
+.dialog-help Button:hover {
+    background: #26231e !important;
+    color: #e8e4db !important;
+}
+
+.dialog-help Button:focus {
+    background: #2b2721 !important;
+    color: #e8e4db !important;
+    border: none !important;
+}
+
+/* ── model picker ────────────────────────────────────────────────────── */
+
+.dialog-models {
+    width: 94;
+    max-width: 96%;
+    height: 34;
+    max-height: 88%;
+    padding: 1 2;
+}
+
+.dialog-head {
+    height: 1;
+    margin-bottom: 1;
+}
+
+.dialog-head .dialog-title {
+    width: 1fr;
+    margin: 0;
+}
+
+.dialog-head .hint {
+    width: auto;
+    content-align: right middle;
+    color: #57534a;
+}
+
+#model-search {
+    height: 2;
+    background: transparent;
+    border: none;
+    border-bottom: solid #242220;
+    padding: 0 1;
+    margin-bottom: 1;
+}
+
+#model-search:focus {
+    background: #121110;
+    border-bottom: solid #e0a458;
+}
+
+#model-list {
+    height: 1fr;
+    background: transparent;
+    border: none;
+}
+
+#model-list > .option-list--option {
+    padding: 0 1;
+}
+
+#model-list > .option-list--option-highlighted {
+    background: #1c1a16;
+    color: #e8e4db;
+}
+
+#model-status {
+    height: 2;
+    margin-top: 1;
+    color: #57534a;
+}
+
+/* ── attach picker ───────────────────────────────────────────────────── */
+
+.dialog-attach {
+    width: 96;
+    max-width: 96%;
+    height: 34;
+    max-height: 88%;
+    padding: 1 2;
+}
+
+#attach-path {
+    height: 2;
+    background: transparent;
+    border: none;
+    border-bottom: solid #242220;
+    padding: 0 1;
+    margin-bottom: 1;
+}
+
+#attach-path:focus {
+    background: #121110;
+    border-bottom: solid #e0a458;
+}
+
+#attach-list {
+    height: 1fr;
+    background: transparent;
+    border: none;
+}
+
+#attach-list > .option-list--option {
+    padding: 0 1;
+}
+
+#attach-list > .option-list--option-highlighted {
+    background: #1c1a16;
+    color: #e8e4db;
+}
+
+#attach-status {
+    height: 3;
+    margin-top: 1;
+    color: #57534a;
+}
+
+/* ── providers / keys ─────────────────────────────────────────────────── */
+
+.dialog-providers {
+    width: 92;
+    max-width: 96%;
+    height: 34;
+    max-height: 88%;
+    padding: 1 2;
+}
+
+#provider-list {
+    height: 1fr;
+    background: transparent;
+    border: none;
+}
+
+#provider-list > .option-list--option {
+    padding: 0 1;
+}
+
+#provider-list > .option-list--option-highlighted {
+    background: #1c1a16;
+    color: #e8e4db;
+}
+
+#provider-status {
+    height: 2;
+    margin-top: 1;
+    color: #57534a;
+}
+
+.dialog-provider {
+    width: 82;
+    max-width: 94%;
+    height: auto;
+    padding: 1 2;
+}
+
+.field-label {
+    height: 1;
+    margin-top: 1;
+    color: #57534a;
+}
+
+#provider-name,
+#provider-key,
+#provider-base,
+#provider-model {
+    height: 2;
+    background: transparent;
+    border: none;
+    border-bottom: solid #242220;
+    padding: 0 1;
+}
+
+#provider-name:focus,
+#provider-key:focus,
+#provider-base:focus,
+#provider-model:focus {
+    background: #121110;
+    border-bottom: solid #e0a458;
+}
+
+#provider-error {
+    height: 1;
+    margin-top: 1;
+    color: #d5796a;
+}
+
+#provider-hint {
+    height: 1;
+    margin-top: 1;
+    color: #57534a;
+}
+
+/* ── tooltip ─────────────────────────────────────────────────────────── */
+
+Tooltip {
+    background: #171512;
+    color: #e8e4db;
+    border: solid #33302a;
+    padding: 0 1;
+    max-width: 60;
+}

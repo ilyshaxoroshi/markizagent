@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Local secrets and settings
+.env
+.env.*
+!.env.example
+
+# Local scratch notes
+test.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
