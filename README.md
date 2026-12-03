@@ -11,46 +11,45 @@ Open source under the MIT license.
 D:\projects\my-app              deepseek-chat · api.deepseek.com
 ────────────────────────────────────────────────────────────────
 you   14:32
-  добавь в README раздел про установку
+  add an installation section to the README
 
 deepseek-chat   14:33
-  Готово: раздел «Установка» добавлен.
+  Done: the "Installation" section was added.
     ~ edit  README.md
       ok · 1 replacement
 ```
 
-Ответы модели подписаны её именем. Наведи курсор на сообщение — появится
-подсказка с моделью, временем ответа и скоростью в токенах/с. Сообщения `you`
-выровнены справа, ответы модели — слева.
+Model replies are labelled with the model name. Hover over a message to see the
+model, response time and tokens per second. `you` messages are right-aligned;
+model replies are left-aligned.
 
-Заголовок и сплэш `markizagent` используют анимированный бело-оранжевый
-градиент.
+The header and the `markizagent` splash use an animated white-to-orange
+gradient.
 
-## Установка
+## Installation
 
 ### Windows
 
-Скачай `MarkizAgent-1.7.0-setup.exe` со страницы
-[Releases](https://github.com/ilyshaxoroshi/markizagent/releases) и запусти.
-Установщик не требует прав администратора: он кладёт приложение в
-`%LOCALAPPDATA%\Programs\MarkizAgent` и добавляет эту папку в пользовательский
-`PATH`.
+Download `MarkizAgent-1.7.0-setup.exe` from the
+[Releases](https://github.com/ilyshaxoroshi/markizagent/releases) page and run
+it. The installer does not require administrator rights: it places the app in
+`%LOCALAPPDATA%\Programs\MarkizAgent` and adds that folder to your user `PATH`.
 
-После установки открой **новый** `cmd` и введи:
+After installation, open a **new** `cmd` window and run:
 
 ```bat
 markizagent
 ```
 
-Команда запускает терминальную версию в текущей папке — как `opencode`.
-Если `cmd` пишет, что команда не найдена, закрой и открой его заново.
+This launches the terminal version in the current folder — just like `opencode`.
+If `cmd` says the command cannot be found, close and reopen it.
 
-Портативная сборка без установки — `MarkizAgent-1.7.0-windows-x64.zip` в том
-же релизе.
+A portable build without an installer is available as
+`MarkizAgent-1.7.0-windows-x64.zip` in the same release.
 
-### Из исходников
+### From source
 
-Нужен Python 3.10+ и [uv](https://docs.astral.sh/uv/).
+You need Python 3.10+ and [uv](https://docs.astral.sh/uv/).
 
 ```powershell
 cd path\to\markizagent
@@ -58,7 +57,7 @@ uv sync
 uv run markizagent
 ```
 
-Собрать exe и установщик:
+Build the exe and the installer:
 
 ```powershell
 .\build.ps1
@@ -66,75 +65,74 @@ $env:MAKENSIS = "C:\path\to\makensis.exe"
 .\build-installer.ps1
 ```
 
-## Настройка
+## Configuration
 
-Скопируй `.env.example` в `.env` и заполни:
+Copy `.env.example` to `.env` and fill in:
 
 ```ini
 MARKIZ_API_KEY=sk-...
 MARKIZ_MODEL=gpt-4o-mini
-# MARKIZ_BASE_URL=  (необязательно)
+# MARKIZ_BASE_URL=  (optional)
 ```
 
-Поддерживается любой OpenAI-совместимый провайдер:
+Any OpenAI-compatible provider is supported:
 
-| Провайдер | `MARKIZ_BASE_URL` | Пример модели |
+| Provider | `MARKIZ_BASE_URL` | Example model |
 |---|---|---|
-| OpenAI | *(пусто)* | `gpt-4o-mini` |
+| OpenAI | *(empty)* | `gpt-4o-mini` |
 | OpenRouter | `https://openrouter.ai/api/v1` | `anthropic/claude-sonnet-4` |
 | DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
-| Ollama (локально) | `http://localhost:11434/v1` | `qwen2.5-coder` |
+| Ollama (local) | `http://localhost:11434/v1` | `qwen2.5-coder` |
 | LM Studio | `http://localhost:1234/v1` | `qwen2.5-coder-7b-instruct` |
 
-Модель должна поддерживать **function calling / tools**.
+The model must support **function calling / tools**.
 
-## Запуск
+## Running
 
 ```powershell
-uv run markizagent                  # текущая папка
-uv run markizagent -w D:\projects\x # другая папка
-uv run markizagent -m gpt-4.1       # другая модель
-uv run markizagent --yolo           # без подтверждений (осторожно)
+uv run markizagent                  # current folder
+uv run markizagent -w D:\projects\x # another folder
+uv run markizagent -m gpt-4.1       # another model
+uv run markizagent --yolo           # no confirmations (use with care)
 ```
 
-Или через `run.ps1` (сам создаст окружение):
+Or use `run.ps1` (it creates the environment automatically):
 
 ```powershell
 .\run.ps1
 ```
 
-## Команды
+## Commands
 
-| Команда | Действие |
+| Command | Action |
 |---|---|
-| `/help` | справка |
-| `/new` | новый диалог |
-| `/clear` | очистить экран |
-| `/models` | выбор модели (синхронизация с OpenCode + модели endpoint) |
-| `/model <name>` | задать id модели напрямую |
-| `/attach <path>` | прикрепить файл к следующему сообщению |
-| `/unattach` | убрать все вложения |
-| `/tools` | список инструментов |
-| `/yolo` | вкл/выкл автоподтверждение |
-| `/about` | данные сессии |
-| `/quit` | выход |
+| `/help` | show help |
+| `/new` | start a new conversation |
+| `/clear` | clear the screen |
+| `/models` | choose a model (OpenCode sync + endpoint models) |
+| `/model <name>` | set the model id directly |
+| `/attach <path>` | attach a file to the next message |
+| `/unattach` | remove all attachments |
+| `/tools` | list tools |
+| `/yolo` | toggle auto-confirm |
+| `/about` | session details |
+| `/quit` | exit |
 
-Клавиши: `Enter` — отправить, `↑/↓` — история, `Ctrl+O` — выбрать файлы в
-Windows, `Ctrl+Shift+O` — встроенный браузер вложений,
-`Esc` — остановить ответ (пока модель работает) или убрать вложения,
-`F2` — выбор модели, `F3` — API-ключи и провайдеры, `Ctrl+Q` — выход,
-`Ctrl+L` — очистить, `F1` — помощь.
+Keys: `Enter` sends, `↑/↓` navigate history, `Ctrl+O` opens the Windows file
+picker, `Ctrl+Shift+O` opens the built-in attachment browser, `Esc` stops a
+response (while the model is working) or clears attachments, `F2` opens the
+model picker, `F3` opens API keys and providers, `Ctrl+Q` exits, `Ctrl+L`
+clears the screen, `F1` shows help.
 
-## Вложения
+## Attachments
 
-Нажми `+ attach` справа в поле ввода или `Ctrl+O` — откроется **обычный
-Windows-диалог выбора файлов** (можно выбрать сразу несколько). Он
-запоминает последнюю папку, поэтому каждый раз не придётся искать заново.
+Press `+ attach` on the right side of the input, or `Ctrl+O`, to open the
+**native Windows file picker** (multiple selection is supported). It remembers
+the last folder, so you don't have to navigate to it again.
 
-`Ctrl+Shift+O` открывает встроенный браузер — он нужен для сортировки,
-прикрепления целых папок и просмотра свежих файлов по датам. Можно
-прикрепить изображения, видео, гифки и обычные файлы — счётчики появятся над
-полем ввода:
+`Ctrl+Shift+O` opens the built-in browser for sorting, attaching whole folders
+and finding recent files by date. You can attach images, videos, GIFs and
+regular files — counters appear above the input:
 
 ```
 Pasted 2 Images
@@ -142,80 +140,83 @@ Pasted 1 Video
 Pasted 1 File
 ```
 
-Строки показываются только для непустых категорий. Файл можно перетащить в
-окно терминала или вставить путь в пустой промпт — он прикрепится, а не
-отправится как текст. `Esc` очищает вложения.
+Only non-empty categories are shown. You can drag a file into the terminal
+window or paste a path into an empty prompt — it will be attached instead of
+sent as text. `Esc` clears attachments.
 
-В пикере файлы по умолчанию идут **по дате изменения, свежие сверху**, и
-сгруппированы по дням (`Today`, `Yesterday`, `This week`, …). Папки — внизу,
-чтобы не мешали искать файлы. Управление:
+In the picker, files are sorted **by modification date, newest first**, and
+grouped by day (`Today`, `Yesterday`, `This week`, …). Folders are at the
+bottom so they don't get in the way. Controls:
 
-- `Ctrl+S` — сменить сортировку: дата → имя → тип → размер;
-- `Ctrl+R` — обратный порядок;
-- `Ctrl+D` — прикрепить все файлы из выбранной папки;
-- `+ attach all N files here` — прикрепить все файлы из текущей папки;
-- `Enter` — открыть папку или прикрепить файл.
+- `Ctrl+S` — cycle sorting: date → name → type → size;
+- `Ctrl+R` — reverse the order;
+- `Ctrl+D` — attach all files from the selected folder;
+- `+ attach all N files here` — attach all files from the current folder;
+- `Enter` — open a folder or attach a file.
 
-Сортировка запоминается между запусками.
+The sort order is remembered between runs.
 
-Текстовые файлы попадают в контекст модели целиком (до ~24k символов).
-Изображения отправляются inline моделям с поддержкой vision (gpt-4o,
-claude, gemini, qwen-vl и т.п.; можно включить принудительно:
-`MARKIZ_VISION=1`). Видео и гифки передаются как путь и метаданные —
-большинство чат-API их не принимает.
+Text files are added to the model context in full (up to ~24k characters).
+Images are sent inline to models with vision support (gpt-4o, claude, gemini,
+qwen-vl and similar; force it with `MARKIZ_VISION=1`). Videos and GIFs are sent
+as a path plus metadata — most chat APIs do not accept them.
 
-## Остановка ответа
+## Stopping a response
 
-Пока модель отвечает, справа в поле ввода появляется `■ stop`, а в подсказке —
-`esc stop`. Нажми `Esc` или кликни `stop`, чтобы оборвать генерацию. Диалог
-после этого продолжает работать как обычно.
+While the model is responding, `■ stop` appears on the right side of the input
+and the hint shows `esc stop`. Press `Esc` or click `stop` to cancel generation.
+The conversation keeps working normally afterwards.
 
-## Провайдеры и ключи (F3)
+## Providers and keys (F3)
 
-`F3` открывает список провайдеров. Там есть официальные пресеты — **DeepSeek**,
-OpenAI, OpenRouter, Groq, Mistral, Google Gemini, xAI, Ollama, LM Studio — и
-добавление своего OpenAI-совместимого провайдера. Выбери провайдера, вставь
-API-ключ, проверь base URL и модель, нажми Enter.
+`F3` opens the provider list. It includes official presets — **DeepSeek**,
+OpenAI, OpenRouter, Groq, Mistral, Google Gemini, xAI, Ollama, LM Studio — and
+lets you add a custom OpenAI-compatible provider. Choose a provider, paste the
+API key, check the base URL and model, and press Enter.
 
-- Если ключ уже сохранён, поле ключа пустое — оставь его пустым, чтобы не менять.
-- `Ctrl+D` в форме провайдера удаляет сохранённый ключ.
-- Ключи хранятся локально в `~/.markizagent/accounts.json`.
-- `active` показывает, какой провайдер сейчас используется.
-- После сохранения ключа приложение сразу переключается на этого провайдера.
+- If a key is already saved, the key field is empty — leave it empty to keep it.
+- `Ctrl+D` in the provider form deletes the saved key.
+- Keys are stored locally in `~/.markizagent/accounts.json`.
+- `active` shows which provider is currently in use.
+- After saving a key, the app switches to that provider immediately.
 
-Официальный DeepSeek теперь есть и в `F2`: его модели видны в группе
-`providers` / `saved providers`, даже если OpenCode о нём не знает.
+The official DeepSeek preset is also available in `F2`: its models appear in
+the `providers` / `saved providers` groups even if OpenCode does not know about
+it.
 
-## Выбор модели
+## Model picker
 
-`F2` или `/models` открывает пикер (как в OpenCode):
+`F2` or `/models` opens the picker (similar to OpenCode):
 
-- **SYNCED FROM OPENCODE** — модели из `~/.config/opencode/opencode.json`
-  (провайдер, baseURL и ключи берутся оттуда же, ничего не копируется).
-- **SAVED PROVIDERS** — провайдеры, ключи которых добавлены через `F3`.
-- **PROVIDERS** — официальные пресеты вроде DeepSeek (если ключа ещё нет,
-  при выборе появится подсказка нажать `F3`).
-- **FROM CURRENT ENDPOINT** — живой список `GET /v1/models` текущего провайдера.
-- **MANUAL** — введи любой id модели и нажми Enter.
+- **SYNCED FROM OPENCODE** — models from
+  `~/.config/opencode/opencode.json` (provider, baseURL and keys are read from
+  there; nothing is copied).
+- **SAVED PROVIDERS** — providers whose keys were added via `F3`.
+- **PROVIDERS** — official presets such as DeepSeek (if there is no key yet,
+  selecting one prompts you to press `F3`).
+- **FROM CURRENT ENDPOINT** — a live `GET /v1/models` list from the current
+  provider.
+- **MANUAL** — enter any model id and press Enter.
 
-Поиск по названию/провайдеру, `↑↓` и `Enter` для выбора. Выбор сохраняется в
-`~/.markizagent/config.json` и переживает перезапуск (перебивает `.env`,
-но не флаги `-m/--base-url`). Ключи из OpenCode при старте подтягиваются заново.
+Search by name/provider, use `↑↓` and `Enter` to select. The choice is saved in
+`~/.markizagent/config.json` and survives restarts (it overrides `.env`, but not
+the `-m/--base-url` flags). OpenCode keys are resolved again at startup.
 
-## Инструменты
+## Tools
 
 `list_dir`, `read_file`, `write_file`, `append_file`, `edit_file`,
 `delete_file`, `move_file`, `make_dir`, `search`, `run_command`.
 
-## Безопасность
+## Safety
 
-- Все пути ограничены рабочей папкой (`MARKIZ_WORKSPACE` / `-w`).
-- `delete_file` и `run_command` по умолчанию требуют подтверждения.
-- `--yolo` / `MARKIZ_YOLO=1` отключает подтверждения — используй осознанно.
-- Агент не имеет доступа в интернет, кроме API модели.
-- API-ключи из `F3` лежат в `~/.markizagent/accounts.json` в открытом виде —
-  это локальный файл, не коммить его и не пересылай.
+- All paths are confined to the workspace (`MARKIZ_WORKSPACE` / `-w`).
+- `delete_file` and `run_command` require confirmation by default.
+- `--yolo` / `MARKIZ_YOLO=1` disables confirmations — use it deliberately.
+- The agent has no internet access except for the model API.
+- API keys added via `F3` are stored in plain text in
+  `~/.markizagent/accounts.json` — this is a local file; do not commit it or
+  share it.
 
-## Лицензия
+## License
 
-MIT. См. [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

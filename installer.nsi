@@ -31,10 +31,10 @@ VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
 
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\README-FIRST.txt"
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "Открыть краткую инструкцию"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Open the quick-start guide"
 !define MUI_FINISHPAGE_LINK "GitHub: MarkizAgent"
 !define MUI_FINISHPAGE_LINK_LOCATION "${APP_URL}"
-!define MUI_FINISHPAGE_TEXT "MarkizAgent установлен.$\r$\n$\r$\nОткрой новый cmd и введи: markizagent$\r$\n$\r$\nЕсли команда не найдена, закрой и снова открой cmd — PATH обновляется для новых окон."
+!define MUI_FINISHPAGE_TEXT "MarkizAgent is installed.$\r$\n$\r$\nOpen a new Command Prompt and type: markizagent$\r$\n$\r$\nIf the command is not found, close and reopen Command Prompt - PATH updates for new windows."
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -43,7 +43,7 @@ VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 
-!insertmacro MUI_LANGUAGE "Russian"
+!insertmacro MUI_LANGUAGE "English"
 
 Section "MarkizAgent" SecCore
   SectionIn RO
@@ -60,7 +60,7 @@ Section "MarkizAgent" SecCore
   ExecWait 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\path.ps1" "$INSTDIR"' $0
   StrCmp $0 "0" path_ok
     IfSilent path_ok
-    MessageBox MB_ICONEXCLAMATION|MB_OK "Не удалось автоматически добавить MarkizAgent в PATH.$\r$\n$\r$\nДобавь вручную:$\r$\n$INSTDIR"
+    MessageBox MB_ICONEXCLAMATION|MB_OK "Could not add MarkizAgent to PATH automatically.$\r$\n$\r$\nAdd this folder manually:$\r$\n$INSTDIR"
   path_ok:
   SendMessage 0xFFFF 0x001A 0 "STR:Environment" /TIMEOUT=5000
 
