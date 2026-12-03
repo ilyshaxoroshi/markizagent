@@ -28,11 +28,42 @@ deepseek-chat   14:33
 
 ## Установка
 
+### Windows
+
+Скачай `MarkizAgent-1.7.0-setup.exe` со страницы
+[Releases](https://github.com/ilyshaxoroshi/markizagent/releases) и запусти.
+Установщик не требует прав администратора: он кладёт приложение в
+`%LOCALAPPDATA%\Programs\MarkizAgent` и добавляет эту папку в пользовательский
+`PATH`.
+
+После установки открой **новый** `cmd` и введи:
+
+```bat
+markizagent
+```
+
+Команда запускает терминальную версию в текущей папке — как `opencode`.
+Если `cmd` пишет, что команда не найдена, закрой и открой его заново.
+
+Портативная сборка без установки — `MarkizAgent-1.7.0-windows-x64.zip` в том
+же релизе.
+
+### Из исходников
+
 Нужен Python 3.10+ и [uv](https://docs.astral.sh/uv/).
 
 ```powershell
-cd D:\markizagent
+cd path\to\markizagent
 uv sync
+uv run markizagent
+```
+
+Собрать exe и установщик:
+
+```powershell
+.\build.ps1
+$env:MAKENSIS = "C:\path\to\makensis.exe"
+.\build-installer.ps1
 ```
 
 ## Настройка
