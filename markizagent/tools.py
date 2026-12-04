@@ -14,7 +14,10 @@ import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Awaitable, Callable
+
+if TYPE_CHECKING:
+    from .mcp import MCPManager
 
 MAX_READ_CHARS = 24_000
 MAX_TOOL_RESULT = 16_000
@@ -208,6 +211,19 @@ class Tools:
         self.confirm = confirm
         self.yolo = yolo
         self.calls = 0
+        self.mcp: "MCPManager | None" = None
+
+    def set_mcp(self, manager: "MCPManager | None") -> None:
+        self.mcp = manager
+
+    def schemas(self) -> list[dict[str, Any]]:
+        """Base tools plus tools discovered from connected MCP servers."""
+        if self.mcp is None:
+            return SCHEMAS
+        try:
+            return [*SCHEMAS, *self.mcp.schemas()]
+        except Exception:
+            return SCHEMAS
 
     # -- path safety --------------------------------------------------------
     def _resolve(self, raw: str | None) -> Path:
@@ -246,6 +262,12 @@ class Tools:
                 return ToolResult(False, f"Invalid JSON arguments: {exc}")
         elif isinstance(arguments, dict):
             args = arguments
+
+        if name.startswith("mcp__"):
+            if self.mcp is None:
+                return ToolResult(False, f"MCP is not available for tool: {name}")
+            result = await self.mcp.call(name, args)
+            return ToolResult(bool(result.ok), str(result.text))
 
         handler = getattr(self, f"_tool_{name}", None)
         if handler is None:

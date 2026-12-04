@@ -7,7 +7,7 @@ and runs shell commands.
 Open source under the MIT license.
 
 ```
-▌ markizagent   1.7.0                                  ready
+▌ markizagent   1.8.0                                  ready
 D:\projects\my-app              deepseek-chat · api.deepseek.com
 ────────────────────────────────────────────────────────────────
 you   14:32
@@ -30,7 +30,7 @@ gradient.
 
 ### Windows
 
-Download `MarkizAgent-1.7.0-setup.exe` from the
+Download `MarkizAgent-1.8.0-setup.exe` from the
 [Releases](https://github.com/ilyshaxoroshi/markizagent/releases) page and run
 it. The installer does not require administrator rights: it places the app in
 `%LOCALAPPDATA%\Programs\MarkizAgent` and adds that folder to your user `PATH`.
@@ -45,7 +45,7 @@ This launches the terminal version in the current folder — just like `opencode
 If `cmd` says the command cannot be found, close and reopen it.
 
 A portable build without an installer is available as
-`MarkizAgent-1.7.0-windows-x64.zip` in the same release.
+`MarkizAgent-1.8.0-windows-x64.zip` in the same release.
 
 ### From source
 
@@ -67,15 +67,20 @@ $env:MAKENSIS = "C:\path\to\makensis.exe"
 
 ## Configuration
 
-Copy `.env.example` to `.env` and fill in:
+MarkizAgent reuses the providers, models, base URLs and keys that are already
+configured in **OpenCode** (`~/.config/opencode/opencode.json` and
+`~/.local/share/opencode/auth.json`). You do not need a separate
+`MARKIZ_API_KEY` and you do not need to paste keys again. Press `F2` and choose
+an OpenCode-synced model.
+
+If you are not using OpenCode, any OpenAI-compatible provider is supported.
+`.env` is optional:
 
 ```ini
 MARKIZ_API_KEY=sk-...
 MARKIZ_MODEL=gpt-4o-mini
 # MARKIZ_BASE_URL=  (optional)
 ```
-
-Any OpenAI-compatible provider is supported:
 
 | Provider | `MARKIZ_BASE_URL` | Example model |
 |---|---|---|
@@ -85,7 +90,9 @@ Any OpenAI-compatible provider is supported:
 | Ollama (local) | `http://localhost:11434/v1` | `qwen2.5-coder` |
 | LM Studio | `http://localhost:1234/v1` | `qwen2.5-coder-7b-instruct` |
 
-The model must support **function calling / tools**.
+The model must support **function calling / tools**. Keys added manually with
+`F3` are stored locally and are optional; they are only needed for providers
+that OpenCode does not already know about.
 
 ## Running
 
@@ -107,10 +114,17 @@ Or use `run.ps1` (it creates the environment automatically):
 | Command | Action |
 |---|---|
 | `/help` | show help |
-| `/new` | start a new conversation |
+| `/new` | open a new session tab |
+| `/close` | close the current tab |
 | `/clear` | clear the screen |
 | `/models` | choose a model (OpenCode sync + endpoint models) |
 | `/model <name>` | set the model id directly |
+| `/compact` | summarize the conversation into a detailed checkpoint |
+| `/context` | show context window, tokens and cost |
+| `/mcp` | list MCP servers and tools (`/mcp reload` reconnects) |
+| `/init` | create `AGENTS.md` |
+| `/memory` | show loaded `AGENTS.md` / `MARKIZ.md` files |
+| `@path` | include a file or folder in the next message |
 | `/attach <path>` | attach a file to the next message |
 | `/unattach` | remove all attachments |
 | `/tools` | list tools |
@@ -118,11 +132,29 @@ Or use `run.ps1` (it creates the environment automatically):
 | `/about` | session details |
 | `/quit` | exit |
 
-Keys: `Enter` sends, `↑/↓` navigate history, `Ctrl+O` opens the Windows file
-picker, `Ctrl+Shift+O` opens the built-in attachment browser, `Esc` stops a
-response (while the model is working) or clears attachments, `F2` opens the
-model picker, `F3` opens API keys and providers, `Ctrl+Q` exits, `Ctrl+L`
-clears the screen, `F1` shows help.
+Keys: `Enter` sends, `↑/↓` navigate history, `Ctrl+N` / `Ctrl+T` opens a new
+session tab, `Ctrl+W` closes it, `Ctrl+Tab` cycles tabs, `Ctrl+O` opens the
+Windows file picker, `Ctrl+Shift+O` opens the built-in attachment browser, `Esc`
+stops a response (while the model is working) or clears attachments, `F2` opens
+the model picker, `F3` opens the optional provider manager, `Ctrl+Q` exits,
+`Ctrl+L` clears the screen, `F1` shows help.
+
+Tabs are shown at the very top. Each tab is an independent conversation with its
+own model, attachments and context accounting. Switching is disabled while a
+reply is streaming, so output never lands in the wrong tab.
+
+## Context and compaction
+
+Context limits are resolved from **models.dev**, so MarkizAgent knows the real
+window of the selected model (for example, `deepseek-flash` is
+1,048,576 tokens). The current usage is shown above the input and in `/context`.
+
+When the conversation reaches `MARKIZ_COMPACT_AT` (default `85%`) of the window,
+the older messages are replaced with a detailed handoff summary made by the
+model: goals, decisions, exact file paths, code snippets, commands, test
+results, errors and open tasks. The newest user request is kept verbatim. Use
+`/compact` to do the same thing manually. Set `MARKIZ_CONTEXT_WINDOW` to
+override the detected limit.
 
 ## Attachments
 
@@ -201,6 +233,44 @@ it.
 Search by name/provider, use `↑↓` and `Enter` to select. The choice is saved in
 `~/.markizagent/config.json` and survives restarts (it overrides `.env`, but not
 the `-m/--base-url` flags). OpenCode keys are resolved again at startup.
+
+## MCP
+
+MCP servers configured in OpenCode are discovered automatically — including
+local stdio servers and remote streamable-HTTP servers. You can also use a
+MarkizAgent-specific file:
+
+`~/.markizagent/mcp.json` (global) or `<workspace>/.markizagent/mcp.json`
+(project). Both shapes are accepted:
+
+```json
+{
+  "servers": {
+    "filesystem": {
+      "type": "local",
+      "command": ["npx", "-y", "@modelcontextprotocol/server-filesystem", "."],
+      "environment": {"TOKEN": "${TOKEN}"}
+    },
+    "remote": {
+      "type": "remote",
+      "url": "https://example.com/mcp",
+      "headers": {"Authorization": "Bearer ${TOKEN}"}
+    }
+  }
+}
+```
+
+Use `/mcp` to see server and tool status, and `/mcp reload` after editing the
+configuration. Discovered tools are exposed to the model as
+`mcp__<server>__<tool>` and go through the same approval flow as built-in tools.
+
+## Project instructions
+
+MarkizAgent loads `AGENTS.md` and `MARKIZ.md` from the workspace,
+`.markizagent/`, and the global `~/.markizagent/` directory. They are appended
+to the system prompt, so project conventions, commands and safety notes are
+always visible to the agent. `/init` creates a starter `AGENTS.md`; `/memory`
+lists the files that were loaded.
 
 ## Tools
 

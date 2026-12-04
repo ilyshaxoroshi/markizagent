@@ -11,6 +11,46 @@ Screen {
     scrollbar-background: #0c0c0e;
 }
 
+/* ── session tabs ─────────────────────────────────────────────────────── */
+
+#session-tabs {
+    width: 1fr;
+    height: 1;
+    padding: 0 2;
+    background: transparent;
+}
+
+#session-tabs #tabs-list-bar {
+    background: transparent;
+    height: 0;
+}
+
+#session-tabs Tab {
+    color: #8e897f;
+    background: transparent;
+    padding: 0 1;
+}
+
+#session-tabs Tab:hover {
+    color: #e8e4db;
+}
+
+#session-tabs Tab.-active {
+    color: #e0a458;
+    background: #171512;
+    text-style: bold;
+}
+
+#session-tabs Tab#new-tab-tab {
+    color: #e0a458;
+    text-style: bold;
+}
+
+#session-content {
+    height: 1fr;
+    background: transparent;
+}
+
 /* ── header ──────────────────────────────────────────────────────────── */
 
 #header-top {
@@ -52,7 +92,7 @@ Screen {
 
 /* ── transcript ──────────────────────────────────────────────────────── */
 
-#chat {
+#chat, .chat {
     height: 1fr;
     padding: 1 2;
     background: transparent;

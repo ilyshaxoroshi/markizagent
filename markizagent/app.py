@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import math
 import os
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,16 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Input, Markdown, OptionList, Static
+from textual.widgets import (
+    Button,
+    ContentSwitcher,
+    Input,
+    Markdown,
+    OptionList,
+    Static,
+    Tab,
+    Tabs,
+)
 from textual.widgets.option_list import Option
 
 from .agent import Agent
@@ -33,9 +43,19 @@ from .accounts import (
     save_account,
 )
 from .attachments import MAX_IMAGE_BYTES, Attachment, group_counts, human_size
-from .config import APP_NAME, VERSION, Config, build_config, load_prefs, save_prefs
+from .config import (
+    APP_NAME,
+    VERSION,
+    Config,
+    build_config,
+    load_instructions,
+    load_prefs,
+    save_prefs,
+)
+from .context import format_tokens, refresh_catalog
+from .mcp import MCPManager
 from .providers import Choice, fetch_endpoint_models, load_opencode_choices, provider_credentials
-from .tools import SCHEMAS, Tools
+from .tools import Tools
 
 # ── palette: one warm accent, no gradients ─────────────────────────────────
 BG = "#0c0c0e"
@@ -157,6 +177,36 @@ class AttachRow:
 
 ATTACH_SORTS = ("date", "name", "type", "size")
 ATTACH_BATCH_LIMIT = 100
+
+
+@dataclass
+class Session:
+    """One tab: its own conversation, model config and transcript widget."""
+
+    number: int
+    config: Config
+    agent: Agent
+    chat: VerticalScroll
+    title: str = ""
+    title_source: str = "default"
+    last_user_text: str = ""
+    attachments: list[Attachment] = field(default_factory=list)
+    turns: int = 0
+    last_elapsed: float = 0.0
+    last_stats: dict[str, Any] = field(default_factory=dict)
+    context: dict[str, Any] = field(default_factory=dict)
+    splash: Vertical | None = None
+    splash_art: Static | None = None
+    splash_name: Static | None = None
+    created: float = field(default_factory=time.time)
+
+    @property
+    def tab_id(self) -> str:
+        return f"tab-{self.number}"
+
+    def display_title(self, limit: int = 24) -> str:
+        title = self.title.strip() or f"session {self.number}"
+        return title if len(title) <= limit else title[: limit - 1] + "…"
 
 
 def _date_bucket(mtime: float) -> str:
@@ -287,9 +337,16 @@ class HelpScreen(ModalScreen[None]):
             ("/help", "this help"),
             ("/models", "pick a model (OpenCode sync + endpoint)"),
             ("/model <id>", "set a model id directly"),
+            ("/new", "open a new session tab"),
+            ("/close", "close the current tab"),
+            ("/compact", "summarize the conversation into a detailed checkpoint"),
+            ("/context", "context window, tokens and cost"),
+            ("/mcp", "MCP servers and tools (/mcp reload to reconnect)"),
+            ("/init", "create AGENTS.md with project instructions"),
+            ("/memory", "show loaded AGENTS.md / MARKIZ.md files"),
+            ("@file", "include a file in the next message"),
             ("/attach <path>", "attach a file to the next message"),
             ("/unattach", "clear attached files"),
-            ("/new", "start a fresh conversation"),
             ("/clear", "clear the screen"),
             ("/tools", "list the tools it can use"),
             ("/yolo", "toggle confirmations for delete and shell"),
@@ -308,7 +365,7 @@ class HelpScreen(ModalScreen[None]):
             ("ctrl+shift+o", "attach via the built-in browser (folders, sorting)"),
             ("esc", "stop the reply / clear attachments"),
             ("f2", "model picker"),
-            ("f3", "API keys and providers"),
+            ("f3", "providers (optional; OpenCode keys are reused)"),
             ("f1", "this help"),
             ("ctrl+l", "clear"),
             ("ctrl+q", "quit"),
@@ -1177,7 +1234,11 @@ class MarkizApp(App[None]):
     BINDINGS = [
         Binding("ctrl+q", "quit", "Quit", show=False),
         Binding("ctrl+l", "clear_screen", "Clear", show=False),
-        Binding("ctrl+n", "new_session", "New", show=False),
+        Binding("ctrl+n", "new_session", "New tab", show=False),
+        Binding("ctrl+t", "new_session", "New tab", show=False),
+        Binding("ctrl+w", "close_session", "Close tab", show=False),
+        Binding("ctrl+tab", "next_session", "Next tab", show=False),
+        Binding("ctrl+shift+tab", "prev_session", "Previous tab", show=False),
         Binding("ctrl+o", "attach_files", "Attach", show=False),
         Binding("ctrl+shift+o", "attach_files_browser", "Attach (browser)", show=False),
         Binding("escape", "escape_action", "Stop / clear", show=False),
@@ -1190,11 +1251,29 @@ class MarkizApp(App[None]):
         super().__init__()
         self.config = config
         self.tools = Tools(config.workspace, confirm=self._confirm, yolo=config.yolo)
-        self.agent = Agent(config, self.tools, self)  # type: ignore[arg-type]
-        self.attachments: list[Attachment] = []
-        self._splash: Vertical | None = None
-        self._splash_art: Static | None = None
-        self._splash_name: Static | None = None
+        self.mcp = MCPManager(config.workspace, VERSION)
+        self.tools.set_mcp(self.mcp)
+        self._mcp_started = False
+        self._mcp_starting = False
+        self._catalog_refreshed = False
+        self._session_counter = 0
+        self._suppress_tab_activation = False
+        self.sessions: list[Session] = []
+        first = self._make_session(config)
+        self.sessions.append(first)
+        self.current = first
+
+        # Active-session aliases. They are swapped when the user changes tabs.
+        self.agent = first.agent
+        self.config = first.config
+        self.attachments = first.attachments
+        self._splash = first.splash
+        self._splash_art = first.splash_art
+        self._splash_name = first.splash_name
+        self._last_stats = first.last_stats
+        self._last_elapsed = first.last_elapsed
+        self._turns = first.turns
+
         self._gradient_phase = 0.0
         self._busy = False
         self._busy_since: float | None = None
@@ -1209,21 +1288,240 @@ class MarkizApp(App[None]):
         self._answer_meta: dict[str, Any] | None = None
         self._answer_started = 0.0
         self._answer_role: Static | None = None
-        self._last_stats: dict[str, Any] = {}
-        self._last_elapsed = 0.0
-        self._turns = 0
         self._current_tool_widget: Static | None = None
         self._current_tool_line: Text | None = None
 
+    # -- sessions -----------------------------------------------------------
+    def _make_session(self, config: Config | None = None) -> Session:
+        number = self._session_counter + 1
+        self._session_counter = number
+        session_config = replace(config or self.config)
+        chat = VerticalScroll(id=f"chat-{number}", classes="chat")
+        agent = Agent(session_config, self.tools, self)  # type: ignore[arg-type]
+        return Session(number=number, config=session_config, agent=agent, chat=chat)
+
+    def _chat(self) -> VerticalScroll:
+        return self.current.chat
+
+    def _tab(self, session: Session) -> Tab:
+        return Tab(session.display_title(), id=session.tab_id)
+
+    def _sync_active_session(self) -> None:
+        active = self.current
+        active.attachments = self.attachments
+        active.splash = self._splash
+        active.splash_art = self._splash_art
+        active.splash_name = self._splash_name
+        active.last_stats = self._last_stats
+        active.last_elapsed = self._last_elapsed
+        active.turns = self._turns
+
+    def _restore_active_session(self, session: Session) -> None:
+        self.current = session
+        self.agent = session.agent
+        self.config = session.config
+        self.attachments = session.attachments
+        self._splash = session.splash
+        self._splash_art = session.splash_art
+        self._splash_name = session.splash_name
+        self._last_stats = session.last_stats
+        self._last_elapsed = session.last_elapsed
+        self._turns = session.turns
+
+    async def _activate_session(self, session: Session) -> None:
+        if session is self.current:
+            return
+        self._sync_active_session()
+        switcher = self.query_one("#session-content", ContentSwitcher)
+        switcher.current = session.chat.id
+        self._restore_active_session(session)
+        tabs = self.query_one("#session-tabs", Tabs)
+        tabs.active = session.tab_id
+        self._update_header()
+        self._update_attachment_bar()
+        self._update_hint()
+        if not session.chat.children:
+            await self._render_welcome()
+        self._scroll_chat()
+
+    def _set_session_title(
+        self,
+        session: Session,
+        text: str,
+        source: str = "provisional",
+        force: bool = False,
+    ) -> None:
+        if not force:
+            if session.title_source == "manual":
+                return
+            if session.title_source == "ai" and source != "manual":
+                return
+        title = first_line(text, 24).strip().strip("\"'`")
+        if not title:
+            return
+        session.title = title
+        session.title_source = source
+        try:
+            self.query_one(f"#{session.tab_id}", Tab).label = session.display_title()
+        except Exception:
+            pass
+
+    def _last_assistant_text(self, session: Session) -> str:
+        for message in reversed(session.agent.messages):
+            if message.get("role") != "assistant":
+                continue
+            content = message.get("content")
+            if isinstance(content, list):
+                pieces = [
+                    str(block.get("text") or "")
+                    for block in content
+                    if isinstance(block, dict) and block.get("type") == "text"
+                ]
+                content = " ".join(piece for piece in pieces if piece)
+            text = str(content or "").strip()
+            if text:
+                return text
+        return ""
+
+    @work(exclusive=False, group="session-titles")
+    async def _generate_ai_title(self, session: Session, user_text: str) -> None:
+        """Ask the model for a short session title, like OpenCode does."""
+        if session.title_source not in {"default", "provisional"}:
+            return
+        fallback = first_line(user_text, 32).strip().strip("\"'`")
+        if not fallback:
+            return
+        reply = self._last_assistant_text(session)
+        title = ""
+        try:
+            request = {
+                "model": (
+                    os.environ.get("MARKIZ_TITLE_MODEL")
+                    or os.environ.get("MARKIZ_SMALL_MODEL")
+                    or session.config.model
+                ),
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": (
+                            "You name coding sessions. Reply with only a concise title: "
+                            "2-5 words, at most 40 characters, no quotes, no trailing "
+                            "punctuation. Use the same language as the user."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": (
+                            f"User request:\n{user_text[:2400]}"
+                            + (f"\n\nAssistant reply:\n{reply[:1200]}" if reply else "")
+                        ),
+                    },
+                ],
+                "temperature": 0.2,
+                "max_tokens": 40,
+                "stream": False,
+            }
+            response = await session.agent.client.chat.completions.create(**request)
+            if response.choices:
+                title = str(response.choices[0].message.content or "").strip()
+        except Exception:
+            title = ""
+        title = title.splitlines()[0].strip() if title else ""
+        title = title.strip("\"'`# ").rstrip(".!?,;:")
+        if len(title) > 40:
+            title = title[:39].rstrip() + "…"
+        if not title or title.lower() in {"new session", "session", "untitled"}:
+            title = fallback
+            self._set_session_title(session, title, source="provisional", force=True)
+        else:
+            self._set_session_title(session, title, source="ai", force=True)
+
+    async def _new_session(self) -> None:
+        session = self._make_session()
+        self.sessions.append(session)
+        tabs = self.query_one("#session-tabs", Tabs)
+        await tabs.add_tab(self._tab(session), before="new-tab-tab")
+        switcher = self.query_one("#session-content", ContentSwitcher)
+        await switcher.add_content(session.chat, set_current=True)
+        await self._activate_session(session)
+        self.query_one("#prompt", PromptInput).focus()
+        await self._render_welcome()
+        self._update_header()
+        self._update_attachment_bar()
+        self._update_hint()
+
+    async def _close_current_session(self) -> None:
+        if self._busy:
+            await self._add_notice("finish or stop the current reply before closing a tab", ACCENT)
+            return
+        if len(self.sessions) <= 1:
+            await self._reset_current_session()
+            return
+        index = self.sessions.index(self.current)
+        closing = self.current
+        self.sessions.remove(closing)
+        self._suppress_tab_activation = True
+        try:
+            try:
+                await self.query_one("#session-tabs", Tabs).remove_tab(closing.tab_id)
+            except Exception:
+                pass
+            try:
+                await closing.chat.remove()
+            except Exception:
+                pass
+            target = self.sessions[min(index, len(self.sessions) - 1)]
+            self.current = target
+            self._restore_active_session(target)
+            self.query_one("#session-content", ContentSwitcher).current = target.chat.id
+            self.query_one("#session-tabs", Tabs).active = target.tab_id
+            # Let Textual deliver any tab-removal activation event while the
+            # guard is still up; otherwise the "+" tab can start a new session.
+            await asyncio.sleep(0)
+        finally:
+            self._suppress_tab_activation = False
+        self._update_header()
+        self._update_attachment_bar()
+        self._update_hint()
+        self.query_one("#prompt", PromptInput).focus()
+        self._scroll_chat()
+
+    async def _reset_current_session(self) -> None:
+        self.agent.reset()
+        self._turns = 0
+        self._last_elapsed = 0.0
+        self._last_stats = {}
+        self.current.context = {}
+        self.current.title = ""
+        self.current.title_source = "default"
+        self.current.last_user_text = ""
+        self._splash = None
+        self._splash_art = None
+        self._splash_name = None
+        self.current.chat.remove_children()
+        try:
+            self.query_one(f"#{self.current.tab_id}", Tab).label = self.current.display_title()
+        except Exception:
+            pass
+        await self._render_welcome()
+        self._update_header()
+
     # -- layout -------------------------------------------------------------
     def compose(self) -> ComposeResult:
+        yield Tabs(
+            self._tab(self.current),
+            Tab("+", id="new-tab-tab"),
+            id="session-tabs",
+            active=self.current.tab_id,
+        )
         with Horizontal(id="header-top"):
             yield Static(id="brand")
             yield Static(id="state")
         with Horizontal(id="header-sub"):
             yield Static(id="path")
             yield Static(id="meta")
-        yield VerticalScroll(id="chat")
+        with ContentSwitcher(id="session-content", initial=self.current.chat.id):
+            yield self.current.chat
         yield Static(id="attachment-bar")
         with Horizontal(id="input-row"):
             yield Static("›", id="caret")
@@ -1245,6 +1543,44 @@ class MarkizApp(App[None]):
         await self._render_welcome()
         self.query_one("#prompt", PromptInput).focus()
         self.set_interval(0.1, self._tick)
+        self._start_mcp()
+        self._refresh_model_catalog()
+
+    async def on_unmount(self) -> None:
+        try:
+            await self.mcp.stop()
+        except Exception:
+            pass
+
+    @work(exclusive=True)
+    async def _start_mcp(self) -> None:
+        if self._mcp_starting:
+            return
+        self._mcp_starting = True
+        try:
+            await self.mcp.start()
+        finally:
+            self._mcp_starting = False
+            self._mcp_started = True
+        count = len(self.mcp.schemas())
+        if count:
+            await self._add_notice(f"MCP ready  ·  {count} tool{'s' if count != 1 else ''}", MUTED)
+        else:
+            failed = [s for s in self.mcp.statuses() if s.state == "error"]
+            if failed:
+                await self._add_notice(
+                    f"MCP: {len(failed)} server(s) failed — /mcp for details", ACCENT
+                )
+
+    @work(thread=True, exclusive=True)
+    def _refresh_model_catalog(self) -> None:
+        try:
+            changed = refresh_catalog()
+        except Exception:
+            changed = False
+        self._catalog_refreshed = bool(changed)
+        if changed:
+            self.call_from_thread(self._update_header)
 
     def _gradient_color(self, index: int, span: int) -> str:
         span = max(1, span)
@@ -1304,6 +1640,29 @@ class MarkizApp(App[None]):
         text.append_text(self._gradient_text("markizagent", bold=True))
         return text
 
+    def _context_status(self) -> dict[str, Any]:
+        try:
+            status = self.agent.context_info()
+            self.current.context = status
+            return status
+        except Exception:
+            return self.current.context or {}
+
+    def _context_text(self, status: dict[str, Any] | None = None) -> Text:
+        status = status if status is not None else self._context_status()
+        text = Text()
+        limit = int(status.get("limit") or 0)
+        used = int(status.get("used") or 0)
+        if not limit:
+            return text
+        percent = float(status.get("percent") or 0.0)
+        color = ERR if percent >= 90 else (ACCENT if percent >= 70 else FAINT)
+        text.append("ctx ", style=FAINT)
+        text.append(format_tokens(used), style=color)
+        text.append("/", style=FAINT)
+        text.append(format_tokens(limit), style=FAINT)
+        return text
+
     def _update_header(self) -> None:
         self.query_one("#brand", Static).update(self._brand())
         self._update_state()
@@ -1326,7 +1685,11 @@ class MarkizApp(App[None]):
             state.append("working", style=ACCENT)
             state.append(f"   {elapsed:.1f}s", style=FAINT)
         else:
+            status = self._context_status()
             state.append("ready", style=FAINT)
+            if status:
+                state.append("   ", style="")
+                state.append_text(self._context_text(status))
         self.query_one("#state", Static).update(state)
 
     def _tick(self) -> None:
@@ -1354,8 +1717,8 @@ class MarkizApp(App[None]):
             hint.append("f2", style=f"bold {ACCENT}")
             hint.append(" models", style=MUTED)
             hint.append("     ", style="")
-            hint.append("f3", style=f"bold {ACCENT}")
-            hint.append(" keys", style=MUTED)
+            hint.append("ctrl+n", style=f"bold {ACCENT}")
+            hint.append(" tab", style=MUTED)
             hint.append("     ", style="")
             hint.append("ctrl+o", style=f"bold {ACCENT}")
             hint.append(" attach", style=MUTED)
@@ -1527,6 +1890,59 @@ class MarkizApp(App[None]):
         cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
         return found, cleaned
 
+    def _mention_context(self, text: str) -> tuple[str, list[str]]:
+        """Expand @path mentions into bounded file context for the model."""
+        blocks: list[str] = []
+        found: list[str] = []
+        budget = 120_000
+        seen: set[Path] = set()
+        for match in re.finditer(r"(?<![\w@])@([^\s@]+)", text):
+            raw = match.group(1).rstrip(".,;:!?)]}")
+            if not raw:
+                continue
+            candidate = clean_path(raw)
+            if not candidate.is_absolute():
+                candidate = self.config.workspace / candidate
+            try:
+                target = candidate.resolve()
+                workspace = self.config.workspace.resolve()
+                if not (target == workspace or target.is_relative_to(workspace)):
+                    continue
+                if target in seen:
+                    continue
+                seen.add(target)
+                if target.is_dir():
+                    entries = sorted(target.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
+                    listing = "\n".join(
+                        f"{entry.name}{'/' if entry.is_dir() else ''}"
+                        for entry in entries[:200]
+                    )
+                    rel = target.relative_to(workspace).as_posix() or "."
+                    blocks.append(f"Directory `{rel}`:\n{listing}")
+                    found.append(rel + "/")
+                    continue
+                if not target.is_file():
+                    continue
+                data = target.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError, ValueError):
+                continue
+            if len(data) > 60_000:
+                data = data[:60_000] + "\n… [file truncated]"
+            if len(data) > budget:
+                break
+            rel = target.relative_to(self.config.workspace.resolve()).as_posix()
+            blocks.append(f"File `{rel}`:\n```\n{data}\n```")
+            found.append(rel)
+            budget -= len(data)
+            if budget <= 0:
+                break
+        if not blocks:
+            return "", []
+        return (
+            "The user referenced these files with @ mentions:\n\n" + "\n\n".join(blocks),
+            found,
+        )
+
     async def _warn_image_attachments(self, attachments: list[Attachment]) -> None:
         if not attachments:
             return
@@ -1624,6 +2040,52 @@ class MarkizApp(App[None]):
         self.run_worker(self._stop_thinking())
         self.run_worker(self._add_notice("stopped", FAINT))
 
+    @on(Tabs.TabActivated, "#session-tabs")
+    async def _tab_activated(self, event: Tabs.TabActivated) -> None:
+        tab = event.tab
+        if tab is None or tab.id is None:
+            return
+        if self._suppress_tab_activation:
+            try:
+                self.query_one("#session-tabs", Tabs).active = self.current.tab_id
+            except Exception:
+                pass
+            return
+        if tab.id == "new-tab-tab":
+            try:
+                self.query_one("#session-tabs", Tabs).active = self.current.tab_id
+            except Exception:
+                pass
+            if not self._busy:
+                self.action_new_session()
+            return
+        target = next((s for s in self.sessions if s.tab_id == tab.id), None)
+        if target is None or target is self.current:
+            return
+        if self._busy:
+            try:
+                self.query_one("#session-tabs", Tabs).active = self.current.tab_id
+            except Exception:
+                pass
+            await self._add_notice("stop the current reply before switching tabs", ACCENT)
+            return
+        await self._activate_session(target)
+
+    def action_next_session(self) -> None:
+        if self._busy or len(self.sessions) < 2:
+            return
+        index = self.sessions.index(self.current)
+        self.run_worker(self._activate_session(self.sessions[(index + 1) % len(self.sessions)]))
+
+    def action_prev_session(self) -> None:
+        if self._busy or len(self.sessions) < 2:
+            return
+        index = self.sessions.index(self.current)
+        self.run_worker(self._activate_session(self.sessions[(index - 1) % len(self.sessions)]))
+
+    def action_close_session(self) -> None:
+        self.run_worker(self._close_current_session())
+
     @on(events.Click, "#attach-btn")
     def _click_attach(self, event: events.Click) -> None:
         event.stop()
@@ -1636,7 +2098,7 @@ class MarkizApp(App[None]):
 
     # -- chat rendering -----------------------------------------------------
     async def _role(self, label: str, kind: str = "bot") -> Static:
-        chat = self.query_one("#chat", VerticalScroll)
+        chat = self._chat()
         line = Text()
         line.append(label, style=f"bold {MUTED}")
         line.append(f"   {time.strftime('%H:%M')}", style=FAINT)
@@ -1646,7 +2108,7 @@ class MarkizApp(App[None]):
         return widget
 
     async def _render_welcome(self) -> None:
-        chat = self.query_one("#chat", VerticalScroll)
+        chat = self._chat()
         children: list[Static] = []
 
         if self.size.width >= 76:
@@ -1690,18 +2152,20 @@ class MarkizApp(App[None]):
 
         if not self.config.has_credentials:
             warning = Text()
-            warning.append("No credentials configured.\n", style=f"bold {ERR}")
-            warning.append("Add ", style=MUTED)
-            warning.append("MARKIZ_API_KEY", style=FG)
-            warning.append(" to .env and restart, or press ", style=MUTED)
+            warning.append("No model provider selected yet.\n", style=f"bold {ACCENT}")
+            warning.append("Press ", style=MUTED)
             warning.append("f2", style=ACCENT)
-            warning.append(" and pick a model synced from OpenCode.", style=MUTED)
+            warning.append(
+                " to pick a model. Providers and keys already configured in "
+                "OpenCode are reused automatically.",
+                style=MUTED,
+            )
             await chat.mount(Static(warning, classes="notice"))
         self._scroll_chat()
 
     def _scroll_chat(self) -> None:
         try:
-            self.query_one("#chat", VerticalScroll).scroll_end(animate=False)
+            self._chat().scroll_end(animate=False)
         except Exception:
             pass
 
@@ -1715,7 +2179,7 @@ class MarkizApp(App[None]):
             self._splash_art = None
             self._splash_name = None
         await self._role("you", "user")
-        chat = self.query_one("#chat", VerticalScroll)
+        chat = self._chat()
         if text.strip():
             await chat.mount(Markdown(text, classes="msg user"))
         if attachments:
@@ -1730,7 +2194,7 @@ class MarkizApp(App[None]):
         self._scroll_chat()
 
     async def _add_notice(self, text: str, style: str = MUTED) -> None:
-        chat = self.query_one("#chat", VerticalScroll)
+        chat = self._chat()
         line = Text()
         line.append("  ")
         line.append(text, style=style)
@@ -1747,7 +2211,7 @@ class MarkizApp(App[None]):
         line.append(f"{verb}  ", style=MUTED)
         line.append(detail, style=FG)
 
-        chat = self.query_one("#chat", VerticalScroll)
+        chat = self._chat()
         widget = Static(line, classes="tool")
         self._current_tool_line = line
         await chat.mount(widget)
@@ -1777,7 +2241,7 @@ class MarkizApp(App[None]):
     async def _mount_thinking(self) -> None:
         if not self._busy or self._md is not None or self._thinking is not None:
             return
-        chat = self.query_one("#chat", VerticalScroll)
+        chat = self._chat()
         widget = Static(self._thinking_text(), classes="thinking")
         self._thinking = widget
         await chat.mount(widget)
@@ -1808,7 +2272,7 @@ class MarkizApp(App[None]):
         self._answer_started = time.perf_counter()
         self._answer_meta = None
         self._answer_role = await self._role(self._model_label(), "bot")
-        chat = self.query_one("#chat", VerticalScroll)
+        chat = self._chat()
         self._stream_text = ""
         self._md = Markdown("", classes="msg bot")
         await chat.mount(self._md)
@@ -1864,6 +2328,19 @@ class MarkizApp(App[None]):
             bits.append(f"{marker}{tokens} tokens")
         tooltip.append("  ·  ".join(bits), style=MUTED)
 
+        context = meta.get("context")
+        if isinstance(context, dict) and context.get("limit"):
+            self.current.context = context
+            tooltip.append("\n")
+            tooltip.append(
+                f"context {format_tokens(int(context.get('used') or 0))}"
+                f" / {format_tokens(int(context.get('limit') or 0))}",
+                style=FAINT,
+            )
+            turn_cost = meta.get("cost")
+            if isinstance(turn_cost, (int, float)) and turn_cost > 0:
+                tooltip.append(f"   ·   ${float(turn_cost):.5f}", style=FAINT)
+
         stats = {
             "model": model,
             "duration": duration,
@@ -1871,6 +2348,10 @@ class MarkizApp(App[None]):
             "tokens": tokens,
             "rate": rate,
             "estimated": estimated,
+            "prompt_tokens": meta.get("prompt_tokens"),
+            "completion_tokens": meta.get("completion_tokens"),
+            "cost": meta.get("cost"),
+            "context": context,
         }
         return tooltip, stats
 
@@ -1910,6 +2391,22 @@ class MarkizApp(App[None]):
             widget.update(line)
         self._scroll_chat()
 
+    async def agent_notice(self, text: str, style: str = "") -> None:
+        colors = {
+            "error": ERR,
+            "err": ERR,
+            "accent": ACCENT,
+            "muted": MUTED,
+            "faint": FAINT,
+            "ok": OK,
+        }
+        await self._add_notice(text, colors.get(style, style or MUTED))
+
+    async def context_changed(self, status: dict[str, Any]) -> None:
+        self.current.context = status
+        self.current.agent.last_compaction = self.current.agent.last_compaction
+        self._update_header()
+
     # -- confirmations ------------------------------------------------------
     async def _confirm(self, title: str, detail: str) -> bool:
         if len(detail) > 600:
@@ -1934,6 +2431,18 @@ class MarkizApp(App[None]):
         if text.startswith("/"):
             await self._handle_command(text)
             return
+
+        mentioned = ""
+        if text:
+            self.current.last_user_text = text
+            self._set_session_title(self.current, text)
+            mentioned, mentioned_paths = self._mention_context(text)
+            if mentioned_paths:
+                await self._add_notice(
+                    f"context added  ·  {len(mentioned_paths)} file"
+                    f"{'s' if len(mentioned_paths) != 1 else ''}",
+                    FAINT,
+                )
 
         if text:
             dropped, cleaned = self._extract_dropped_paths(text)
@@ -1963,13 +2472,18 @@ class MarkizApp(App[None]):
         self._update_header()
         self._update_hint()
         self._schedule_thinking()
-        self._agent_worker = self._run_agent(text, attachments)
+        send_text = f"{text}\n\n{mentioned}".strip() if mentioned else text
+        self._agent_worker = self._run_agent(send_text, attachments)
 
     @work(exclusive=True)
     async def _run_agent(self, text: str, attachments: list[Attachment]) -> None:
         started = time.perf_counter()
+        session = self.current
+        user_text = session.last_user_text
         try:
             await self.agent.send(text, attachments)
+            if user_text:
+                self._generate_ai_title(session, user_text)
         except Exception as exc:  # last-resort guard
             await self._add_notice(f"{type(exc).__name__}: {exc}", ERR)
         finally:
@@ -1980,6 +2494,39 @@ class MarkizApp(App[None]):
             self._update_header()
             self._update_hint()
             self._scroll_chat()
+
+    @work(exclusive=True)
+    async def _run_compact(self) -> None:
+        try:
+            await self.agent.compact()
+        except Exception as exc:
+            await self._add_notice(f"{type(exc).__name__}: {exc}", ERR)
+        finally:
+            self._busy = False
+            self._busy_since = None
+            self._update_header()
+            self._update_hint()
+            self._scroll_chat()
+
+    @work(exclusive=True)
+    async def _reload_mcp(self) -> None:
+        try:
+            await self.mcp.reload()
+            count = len(self.mcp.schemas())
+            if count:
+                await self._add_notice(
+                    f"MCP ready  ·  {count} tool{'s' if count != 1 else ''}", MUTED
+                )
+            else:
+                await self._add_notice("MCP: no tools available", FAINT)
+        except Exception as exc:
+            await self._add_notice(f"MCP reload failed: {type(exc).__name__}: {exc}", ERR)
+        finally:
+            self._mcp_started = True
+            self._busy = False
+            self._busy_since = None
+            self._update_header()
+            self._update_hint()
 
     async def _handle_command(self, raw: str) -> None:
         parts = raw.split(maxsplit=1)
@@ -1992,9 +2539,10 @@ class MarkizApp(App[None]):
             self.push_screen(HelpScreen())
         elif cmd == "/clear":
             self.action_clear_screen()
-        elif cmd == "/new":
-            self._clear_attachments()
+        elif cmd in {"/new", "/tab"}:
             self.action_new_session()
+        elif cmd == "/close":
+            self.action_close_session()
         elif cmd == "/attach":
             if arg:
                 self._attach_paths([arg])
@@ -2010,8 +2558,86 @@ class MarkizApp(App[None]):
             else:
                 self.action_pick_model()
         elif cmd == "/tools":
-            names = ", ".join(schema["function"]["name"] for schema in SCHEMAS)
+            names = ", ".join(schema["function"]["name"] for schema in self.tools.schemas())
             await self._add_notice(names)
+        elif cmd in {"/context", "/ctx"}:
+            info = self.agent.context_info()
+            used = format_tokens(int(info["used"]))
+            limit = format_tokens(int(info["limit"]))
+            source = info["source"]
+            usage = info.get("last_usage") or {}
+            cost = float(info.get("total_cost") or 0.0)
+            lines = [
+                f"context  {used} / {limit}   ({info['percent']:.1f}%)",
+                f"window   {source}   compact at {self.config.compact_at:.0%}",
+                f"last     prompt {usage.get('prompt_tokens', '—')}   "
+                f"completion {usage.get('completion_tokens', '—')}   "
+                f"cached {usage.get('cached_tokens', '—')}",
+                f"session  prompt {info['total_prompt_tokens']}   "
+                f"completion {info['total_completion_tokens']}   "
+                f"cost ${cost:.5f}",
+                f"compactions  {info['compactions']}",
+            ]
+            await self._add_notice("\n".join(lines))
+        elif cmd == "/compact":
+            if self._busy:
+                await self._add_notice("still working — stop first", ACCENT)
+            else:
+                self._busy = True
+                self._busy_since = time.perf_counter()
+                self._update_header()
+                self._update_hint()
+                self._agent_worker = self._run_compact()
+        elif cmd == "/mcp":
+            if arg.strip().lower() == "reload":
+                if self._busy:
+                    await self._add_notice("stop the current reply first", ACCENT)
+                else:
+                    self._busy = True
+                    self._busy_since = time.perf_counter()
+                    self._update_header()
+                    self._agent_worker = self._reload_mcp()
+            else:
+                statuses = self.mcp.statuses()
+                if not statuses:
+                    await self._add_notice(
+                        "no MCP servers configured — see ~/.markizagent/mcp.json", FAINT
+                    )
+                else:
+                    lines = []
+                    for status in statuses:
+                        error = f"  ·  {status.error}" if status.error else ""
+                        lines.append(
+                            f"{status.name}  [{status.transport}]  {status.state}  "
+                            f"{status.tool_count} tool"
+                            f"{'s' if status.tool_count != 1 else ''}{error}"
+                        )
+                    lines.append("reload with /mcp reload")
+                    await self._add_notice("\n".join(lines))
+        elif cmd in {"/init", "/memory"}:
+            if cmd == "/init":
+                target = self.config.workspace / "AGENTS.md"
+                if target.exists():
+                    await self._add_notice(f"already exists: {target}", MUTED)
+                else:
+                    target.write_text(
+                        "# Project instructions for MarkizAgent\n\n"
+                        "- Describe the project, stack and how to run tests.\n"
+                        "- Add coding conventions, commands and gotchas.\n"
+                        "- This file is loaded into the system prompt automatically.\n",
+                        encoding="utf-8",
+                    )
+                    self.agent.reload_instructions()
+                    await self._add_notice(f"created {target}", OK)
+            else:
+                files = load_instructions(self.config.workspace)
+                if not files:
+                    await self._add_notice(
+                        "no AGENTS.md or MARKIZ.md files loaded — /init creates one", FAINT
+                    )
+                else:
+                    lines = [f"{path}" for path, _text in files]
+                    await self._add_notice("\n".join(lines))
         elif cmd == "/yolo":
             self.tools.yolo = not self.tools.yolo
             self._update_hint()
@@ -2023,6 +2649,7 @@ class MarkizApp(App[None]):
                 f"workspace  {self.config.workspace}\n"
                 f"model      {self.config.model}\n"
                 f"endpoint   {self._endpoint_label()}\n"
+                f"auth       {self.config.credential_source}\n"
                 f"turns {self._turns}   tools {self.tools.calls}   last reply {self._last_elapsed:.1f}s"
             )
             await self._add_notice(info)
@@ -2064,8 +2691,9 @@ class MarkizApp(App[None]):
             if preset is not None and preset.needs_key:
                 self.run_worker(
                     self._add_notice(
-                        f"no API key for {choice.provider} — press F3 to add one",
-                        ACCENT,
+                        f"{choice.provider} has no key — pick an OpenCode model with f2, "
+                        "or add a custom key with f3 if needed",
+                        FAINT,
                     )
                 )
                 return
@@ -2137,7 +2765,7 @@ class MarkizApp(App[None]):
 
     # -- actions ------------------------------------------------------------
     def action_clear_screen(self) -> None:
-        chat = self.query_one("#chat", VerticalScroll)
+        chat = self._chat()
         chat.remove_children()
         self._md = None
         self._splash = None
@@ -2146,11 +2774,13 @@ class MarkizApp(App[None]):
         self._scroll_chat()
 
     def action_new_session(self) -> None:
-        self.agent.reset()
-        self._turns = 0
-        self._last_elapsed = 0.0
-        self.action_clear_screen()
-        self.run_worker(self._render_welcome(), exclusive=False)
+        if self._busy:
+            self.run_worker(
+                self._add_notice("stop the current reply before opening a new tab", ACCENT),
+                exclusive=False,
+            )
+            return
+        self.run_worker(self._new_session(), exclusive=False)
 
     def action_help(self) -> None:
         self.push_screen(HelpScreen())

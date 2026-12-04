@@ -1,4 +1,4 @@
-MarkizAgent 1.7.0 — Windows
+MarkizAgent 1.8.0 — Windows
 ============================
 
 Installation complete. Python is not required.
@@ -16,19 +16,23 @@ How to run
 If cmd cannot find the command, close and reopen it: PATH updates for new
 windows only.
 
-API key
--------
-On first launch, press F3, choose a provider (DeepSeek, OpenAI, OpenRouter and
-others) and paste your key. The key is stored locally in
+Providers and keys
+------------------
+MarkizAgent reuses the providers, models and keys already configured in
+OpenCode. Press F2 to pick an OpenCode-synced model — you do not need to paste
+keys again and you do not need a MARKIZ_API_KEY.
+
+F3 is optional. Use it only when you want to add a provider that OpenCode does
+not know about. Those keys are stored locally in
 %USERPROFILE%\.markizagent\accounts.json.
 
-Alternatively, create a .env file in the folder where you run markizagent,
-using .env.example as a template.
+An optional .env file works too (see .env.example), but it is not required when
+OpenCode is configured.
 
 Controls
 --------
 F2            models
-F3            API keys and providers
+F3            optional provider manager
 Ctrl+O        attach files (native Windows dialog)
 Ctrl+Shift+O  built-in attachment browser
 Esc           stop a response

@@ -7,8 +7,52 @@ from dataclasses import dataclass
 from pathlib import Path
 
 APP_NAME = "MarkizAgent"
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 PREFS_PATH = Path.home() / ".markizagent" / "config.json"
+
+INSTRUCTION_FILES = ("AGENTS.md", "MARKIZ.md")
+GLOBAL_INSTRUCTION_FILES = (
+    Path.home() / ".markizagent" / "AGENTS.md",
+    Path.home() / ".markizagent" / "MARKIZ.md",
+    Path.home() / ".config" / "opencode" / "AGENTS.md",
+)
+INSTRUCTION_CHAR_LIMIT = 60_000
+INSTRUCTION_TOTAL_LIMIT = 120_000
+
+
+def load_instructions(workspace: Path) -> list[tuple[str, str]]:
+    """Load project and global instruction files (AGENTS.md / MARKIZ.md)."""
+    paths: list[Path] = []
+    for name in INSTRUCTION_FILES:
+        paths.append(workspace / name)
+        paths.append(workspace / ".markizagent" / name)
+    paths.extend(GLOBAL_INSTRUCTION_FILES)
+
+    seen: set[Path] = set()
+    found: list[tuple[str, str]] = []
+    total = 0
+    for path in paths:
+        try:
+            resolved = path.expanduser().resolve()
+            if resolved in seen or not resolved.is_file():
+                continue
+            seen.add(resolved)
+            text = resolved.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        text = text.strip()
+        if not text:
+            continue
+        if len(text) > INSTRUCTION_CHAR_LIMIT:
+            text = text[:INSTRUCTION_CHAR_LIMIT] + "\n… [instruction file truncated]"
+        if total + len(text) > INSTRUCTION_TOTAL_LIMIT:
+            remaining = max(0, INSTRUCTION_TOTAL_LIMIT - total)
+            text = text[:remaining] + "\n… [instruction budget exhausted]"
+        found.append((str(resolved), text))
+        total += len(text)
+        if total >= INSTRUCTION_TOTAL_LIMIT:
+            break
+    return found
 
 
 def load_prefs() -> dict:
@@ -66,18 +110,44 @@ class Config:
     yolo: bool = False
     max_steps: int = 24
     temperature: float = 0.2
+    provider_id: str | None = None
+    context_window: int | None = None
+    compact_at: float = 0.85
+    credential_source: str = "none"
 
     @property
     def has_credentials(self) -> bool:
-        return bool(self.api_key) or bool(self.base_url)
+        if self.api_key or self.base_url:
+            return True
+        # OpenCode already knows about the user's providers and keys. Don't nag
+        # for MARKIZ_API_KEY when a working setup is one picker away.
+        try:
+            from .accounts import load_accounts
+
+            if load_accounts():
+                return True
+        except Exception:
+            pass
+        try:
+            from .providers import load_opencode_choices
+
+            if any(choice.base_url for choice in load_opencode_choices()):
+                return True
+        except Exception:
+            pass
+        return False
+
+    def instructions(self) -> list[tuple[str, str]]:
+        return load_instructions(self.workspace)
 
     def system_prompt(self) -> str:
-        return f"""You are MarkizAgent, a terminal coding agent working inside this workspace:
+        base = f"""You are MarkizAgent, a terminal coding agent working inside this workspace:
 {self.workspace}
 
 You can inspect and modify files with these tools:
   list_dir, read_file, write_file, append_file, edit_file,
-  delete_file, move_file, make_dir, search, run_command
+  delete_file, move_file, make_dir, search, run_command,
+  and any MCP tools exposed by the configured servers.
 
 Rules:
 - Always look before you touch: read a file (or list the directory) before changing it.
@@ -88,7 +158,21 @@ Rules:
 - Be concise. Do not dump whole files back to the user — describe the change.
 - Answer in the language the user writes in.
 - If the request is genuinely ambiguous, ask one short clarifying question instead of guessing.
+- When the conversation is compacted, a detailed checkpoint summary is your memory:
+  trust it, but re-read files before making further edits.
 """
+
+        extra = self.instructions()
+        if not extra:
+            return base
+        chunks = [base, "\n# Project and user instructions\n"]
+        for path, text in extra:
+            chunks.append(f"\n## {path}\n\n{text}\n")
+        chunks.append(
+            "\nThese instruction files are authoritative. Follow them unless they "
+            "conflict with the tool safety rules above.\n"
+        )
+        return "".join(chunks)
 
 
 def build_config(
@@ -125,6 +209,7 @@ def build_config(
     # A model picked from OpenCode keeps its key in OpenCode's auth/config;
     # resolve it again instead of copying secrets into our own config.
     resolved_key = ""
+    credential_source = "none"
     if provider_id:
         try:
             from .providers import provider_credentials
@@ -136,6 +221,8 @@ def build_config(
         if creds_base and (not resolved_base or creds_base.rstrip("/") == resolved_base.rstrip("/")):
             resolved_base = resolved_base or creds_base
             resolved_key = (creds.get("api_key") or "").strip()
+            if resolved_key:
+                credential_source = "opencode"
 
     # Keys added from the F3 provider manager.
     if not resolved_key and resolved_base:
@@ -147,16 +234,118 @@ def build_config(
             account = None
         if account:
             resolved_key = str(account.get("api_key") or "").strip()
+            if resolved_key:
+                credential_source = "saved"
             if not resolved_key and account.get("id"):
                 try:
                     from .providers import provider_credentials
 
                     creds = provider_credentials(str(account["id"])) or {}
                     resolved_key = (creds.get("api_key") or "").strip()
+                    if resolved_key:
+                        credential_source = "opencode"
                 except Exception:
                     pass
 
-    resolved_key = resolved_key or env_key
+    if not resolved_key and env_key:
+        resolved_key = env_key
+        credential_source = "env"
+
+    # Sync with the credentials OpenCode already has. This keeps MarkizAgent
+    # drop-in friendly: no MARKIZ_API_KEY is required when OpenCode is configured.
+    try:
+        from .providers import load_opencode_choices
+
+        choices = load_opencode_choices()
+    except Exception:
+        choices = []
+
+    if choices:
+        def norm_base(value: str | None) -> str:
+            return (value or "").strip().rstrip("/").lower()
+
+        base_key = norm_base(resolved_base)
+        model_key = (resolved_model or "").strip().lower()
+        provider_hint = (
+            provider_id
+            or (os.environ.get("MARKIZ_OPENCODE_PROVIDER") or "").strip()
+            or (os.environ.get("MARKIZ_PROVIDER") or "").strip()
+        )
+
+        def matches(choice) -> int:
+            score = 0
+            if provider_hint and choice.provider_id == provider_hint:
+                score += 100
+            if base_key and norm_base(choice.base_url) == base_key:
+                score += 30
+            if model_key and choice.model.lower() == model_key:
+                score += 20
+            if choice.provider and choice.provider.lower() == str(prefs.get("provider") or "").lower():
+                score += 10
+            return score
+
+        best = max(choices, key=matches)
+        score = matches(best)
+        if score > 0:
+            provider_id = provider_id or best.provider_id
+            if not resolved_key:
+                resolved_key = str(best.api_key or "").strip()
+                if resolved_key:
+                    credential_source = "opencode"
+            if not resolved_base:
+                resolved_base = best.base_url
+            if not model and not saved_model and not env_model:
+                resolved_model = best.model or resolved_model
+        elif not (model or saved_model or resolved_base or env_key):
+            # First launch with no explicit settings: adopt an OpenCode model
+            # rather than showing a mandatory API-key form.
+            def preferred(choice) -> tuple[int, str, str]:
+                name = f"{choice.provider} {choice.provider_id or ''}".lower()
+                priority = 0
+                if "markiz" in name or "reforrm" in name:
+                    priority += 5
+                if choice.api_key:
+                    priority += 2
+                if choice.base_url:
+                    priority += 1
+                return (priority, choice.provider.lower(), choice.label.lower())
+
+            candidate = max(
+                (choice for choice in choices if choice.model),
+                key=preferred,
+                default=None,
+            )
+            if candidate is not None:
+                provider_id = candidate.provider_id
+                resolved_model = candidate.model
+                resolved_base = candidate.base_url
+                resolved_key = str(candidate.api_key or "").strip()
+                credential_source = "opencode" if resolved_key else "local"
+
+    if not resolved_key and resolved_base and any(
+        host in resolved_base.lower()
+        for host in ("localhost", "127.0.0.1", "0.0.0.0")
+    ):
+        credential_source = "local"
+    elif not resolved_key and resolved_base and credential_source == "none":
+        credential_source = "base-url"
+
+    context_window: int | None = None
+    raw_context = (os.environ.get("MARKIZ_CONTEXT_WINDOW") or "").strip()
+    if not raw_context:
+        raw_context = str(picked.get("context_window") or "").strip()
+    if raw_context.isdigit() and int(raw_context) > 0:
+        context_window = int(raw_context)
+
+    try:
+        compact_at = float(
+            os.environ.get("MARKIZ_COMPACT_AT")
+            or picked.get("compact_at")
+            or 0.85
+        )
+    except (TypeError, ValueError):
+        compact_at = 0.85
+    compact_at = min(0.99, max(0.5, compact_at))
 
     return Config(
         workspace=Path(
@@ -170,4 +359,8 @@ def build_config(
         yolo=yolo or _as_bool(os.environ.get("MARKIZ_YOLO")),
         max_steps=int(os.environ.get("MARKIZ_MAX_STEPS") or 24),
         temperature=float(os.environ.get("MARKIZ_TEMPERATURE") or 0.2),
+        provider_id=str(provider_id).strip() if provider_id else None,
+        context_window=context_window,
+        compact_at=compact_at,
+        credential_source=credential_source,
     )
