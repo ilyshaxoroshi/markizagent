@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 APP_NAME = "MarkizAgent"
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 PREFS_PATH = Path.home() / ".markizagent" / "config.json"
 
 INSTRUCTION_FILES = ("AGENTS.md", "MARKIZ.md")
@@ -297,30 +297,52 @@ def build_config(
             if not model and not saved_model and not env_model:
                 resolved_model = best.model or resolved_model
         elif not (model or saved_model or resolved_base or env_key):
-            # First launch with no explicit settings: adopt an OpenCode model
-            # rather than showing a mandatory API-key form.
-            def preferred(choice) -> tuple[int, str, str]:
-                name = f"{choice.provider} {choice.provider_id or ''}".lower()
-                priority = 0
-                if "markiz" in name or "reforrm" in name:
-                    priority += 5
-                if choice.api_key:
-                    priority += 2
-                if choice.base_url:
-                    priority += 1
-                return (priority, choice.provider.lower(), choice.label.lower())
-
-            candidate = max(
-                (choice for choice in choices if choice.model),
-                key=preferred,
-                default=None,
+            # First launch with no explicit settings: prefer a free OpenCode
+            # model, then fall back to any configured OpenCode provider.
+            try:
+                from .providers import DEFAULT_FREE_MODEL
+            except Exception:
+                DEFAULT_FREE_MODEL = "deepseek-v4.1-flash-free"
+            free_candidate = next(
+                (
+                    choice
+                    for choice in choices
+                    if choice.source == "free" and choice.model == DEFAULT_FREE_MODEL
+                ),
+                None,
+            ) or next(
+                (choice for choice in choices if choice.source == "free" and choice.model),
+                None,
             )
-            if candidate is not None:
-                provider_id = candidate.provider_id
-                resolved_model = candidate.model
-                resolved_base = candidate.base_url
-                resolved_key = str(candidate.api_key or "").strip()
-                credential_source = "opencode" if resolved_key else "local"
+            if free_candidate is not None:
+                provider_id = free_candidate.provider_id
+                resolved_model = free_candidate.model
+                resolved_base = free_candidate.base_url
+                resolved_key = str(free_candidate.api_key or "").strip()
+                credential_source = "opencode-free"
+            else:
+                def preferred(choice) -> tuple[int, str, str]:
+                    name = f"{choice.provider} {choice.provider_id or ''}".lower()
+                    priority = 0
+                    if "markiz" in name or "reforrm" in name:
+                        priority += 5
+                    if choice.api_key:
+                        priority += 2
+                    if choice.base_url:
+                        priority += 1
+                    return (priority, choice.provider.lower(), choice.label.lower())
+
+                candidate = max(
+                    (choice for choice in choices if choice.model),
+                    key=preferred,
+                    default=None,
+                )
+                if candidate is not None:
+                    provider_id = candidate.provider_id
+                    resolved_model = candidate.model
+                    resolved_base = candidate.base_url
+                    resolved_key = str(candidate.api_key or "").strip()
+                    credential_source = "opencode" if resolved_key else "local"
 
     if not resolved_key and resolved_base and any(
         host in resolved_base.lower()

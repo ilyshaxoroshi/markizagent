@@ -54,7 +54,13 @@ from .config import (
 )
 from .context import format_tokens, refresh_catalog
 from .mcp import MCPManager
-from .providers import Choice, fetch_endpoint_models, load_opencode_choices, provider_credentials
+from .providers import (
+    FREE_MODELS,
+    Choice,
+    fetch_endpoint_models,
+    load_opencode_choices,
+    provider_credentials,
+)
 from .tools import Tools
 
 # ── palette: one warm accent, no gradients ─────────────────────────────────
@@ -335,7 +341,7 @@ class HelpScreen(ModalScreen[None]):
         text.append("commands\n", style=f"bold {FG}")
         rows = [
             ("/help", "this help"),
-            ("/models", "pick a model (OpenCode sync + endpoint)"),
+            ("/models", "pick a model (free, OpenCode sync and endpoint)"),
             ("/model <id>", "set a model id directly"),
             ("/new", "open a new session tab"),
             ("/close", "close the current tab"),
@@ -1030,6 +1036,7 @@ class ModelPickerScreen(ModalScreen["Choice | None"]):
 
     def on_mount(self) -> None:
         self._all = self._load_starting_choices()
+        self._sort()
         self._rebuild()
         self.query_one("#model-search", Input).focus()
         self._spin_timer = self.set_interval(0.1, self._tick_spin)
@@ -1089,8 +1096,20 @@ class ModelPickerScreen(ModalScreen["Choice | None"]):
         return "endpoint"
 
     def _sort(self) -> None:
-        order = {"opencode": 0, "account": 1, "builtin": 2, "manual": 3, "live": 4}
-        self._all.sort(key=lambda c: (order.get(c.source, 5), c.provider.lower(), c.label.lower()))
+        order = {"free": 0, "opencode": 1, "account": 2, "builtin": 3, "manual": 4, "live": 5}
+        free_order = {model: index for index, (model, _label) in enumerate(FREE_MODELS)}
+
+        def key(choice: Choice) -> tuple[int, int, str, str]:
+            if choice.source == "free":
+                return (0, free_order.get(choice.model, 999), "", "")
+            return (
+                order.get(choice.source, 6),
+                0,
+                choice.provider.lower(),
+                choice.label.lower(),
+            )
+
+        self._all.sort(key=key)
 
     def _rebuild(self) -> None:
         query = self.query_one("#model-search", Input).value.strip()
@@ -1122,6 +1141,7 @@ class ModelPickerScreen(ModalScreen["Choice | None"]):
             if choice.source != last_source:
                 add_header(
                     {
+                        "free": "free models (OpenCode)",
                         "opencode": "opencode",
                         "account": "saved providers",
                         "builtin": "providers",
@@ -1156,17 +1176,23 @@ class ModelPickerScreen(ModalScreen["Choice | None"]):
         if choice.model and choice.model != choice.label:
             line.append(f"   {choice.model}", style=MUTED)
         line.append(f"   {choice.provider}", style=FAINT)
+        if choice.source == "free":
+            line.append("   free", style=OK)
         if current:
             line.append("   current", style=ACCENT)
         return line
 
     def _set_status(self) -> None:
         status = Text()
+        free = sum(1 for c in self._all if c.source == "free")
         synced = sum(1 for c in self._all if c.source == "opencode")
         if self._loading:
             frame = SPINNER_FRAMES[self._spin % len(SPINNER_FRAMES)]
             status.append(f"{frame} loading models…", style=MUTED)
         else:
+            if free:
+                status.append(f"{free} free", style=OK)
+                status.append("   ", style="")
             status.append(f"{synced} opencode", style=MUTED)
             status.append(f"   {self._live_count} endpoint", style=FAINT)
             if self._live_error:
@@ -2699,6 +2725,9 @@ class MarkizApp(App[None]):
                 return
 
         self.agent.reconfigure(choice.model, base, key)
+        if choice.source == "free":
+            self.config.credential_source = "opencode-free"
+            self.config.provider_id = choice.provider_id
         prefs = load_prefs()
         prefs.update(
             {
@@ -2708,7 +2737,7 @@ class MarkizApp(App[None]):
                 "model_source": "picker",
             }
         )
-        if choice.source == "opencode" and choice.provider_id:
+        if choice.source in {"opencode", "free"} and choice.provider_id:
             prefs["opencode_provider"] = choice.provider_id
         else:
             prefs.pop("opencode_provider", None)

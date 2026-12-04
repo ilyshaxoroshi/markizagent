@@ -636,7 +636,8 @@ def _friendly_error(exc: Exception, config: Config) -> str:
     if "401" in text or "invalid_api_key" in text or "Unauthorized" in text:
         return (
             "⚠ Authentication failed (401). The selected provider has no valid "
-            "key — press F2 to pick a model with configured credentials."
+            "key — press F2 to pick a model, or sign in to OpenCode again if you "
+            "use a free model."
         )
     if "404" in text or "model_not_found" in text:
         return (

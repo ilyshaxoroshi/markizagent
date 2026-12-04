@@ -7,7 +7,7 @@ and runs shell commands.
 Open source under the MIT license.
 
 ```
-▌ markizagent   1.8.0                                  ready
+▌ markizagent   1.9.0                                  ready
 D:\projects\my-app              deepseek-chat · api.deepseek.com
 ────────────────────────────────────────────────────────────────
 you   14:32
@@ -30,7 +30,7 @@ gradient.
 
 ### Windows
 
-Download `MarkizAgent-1.8.0-setup.exe` from the
+Download `MarkizAgent-1.9.0-setup.exe` from the
 [Releases](https://github.com/ilyshaxoroshi/markizagent/releases) page and run
 it. The installer does not require administrator rights: it places the app in
 `%LOCALAPPDATA%\Programs\MarkizAgent` and adds that folder to your user `PATH`.
@@ -45,7 +45,7 @@ This launches the terminal version in the current folder — just like `opencode
 If `cmd` says the command cannot be found, close and reopen it.
 
 A portable build without an installer is available as
-`MarkizAgent-1.8.0-windows-x64.zip` in the same release.
+`MarkizAgent-1.9.0-windows-x64.zip` in the same release.
 
 ### From source
 
@@ -72,6 +72,13 @@ configured in **OpenCode** (`~/.config/opencode/opencode.json` and
 `~/.local/share/opencode/auth.json`). You do not need a separate
 `MARKIZ_API_KEY` and you do not need to paste keys again. Press `F2` and choose
 an OpenCode-synced model.
+
+When you are signed in to OpenCode, the **free models** section is included
+automatically. It contains the current OpenCode Zen free coding models such as
+`deepseek-v4.1-flash-free`, `big-pickle`, `mimo-v2.6-flash-free` and the
+Nemotron free models. A fresh install with no saved model starts on
+`deepseek-v4.1-flash-free`. Free models are limited-time offers from OpenCode;
+if one disappears, run `/models` and pick another free model.
 
 If you are not using OpenCode, any OpenAI-compatible provider is supported.
 `.env` is optional:
@@ -117,7 +124,7 @@ Or use `run.ps1` (it creates the environment automatically):
 | `/new` | open a new session tab |
 | `/close` | close the current tab |
 | `/clear` | clear the screen |
-| `/models` | choose a model (OpenCode sync + endpoint models) |
+| `/models` | choose a model (free models, OpenCode sync, endpoint models) |
 | `/model <name>` | set the model id directly |
 | `/compact` | summarize the conversation into a detailed checkpoint |
 | `/context` | show context window, tokens and cost |

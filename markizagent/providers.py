@@ -18,9 +18,27 @@ KNOWN_BASE_URLS = {
     "mistral": "https://api.mistral.ai/v1",
     "xai": "https://api.x.ai/v1",
     "google": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "opencode": "https://opencode.ai/inference/openai/v1",
     "ollama": "http://localhost:11434/v1",
     "lmstudio": "http://localhost:1234/v1",
 }
+
+# OpenCode Zen's limited-time free coding models. They use the OpenCode
+# account key from auth.json, so no separate MarkizAgent key is needed.
+OPENCODE_FREE_BASE = "https://opencode.ai/inference/openai/v1"
+DEFAULT_FREE_MODEL = "deepseek-v4.1-flash-free"
+FREE_MODELS: tuple[tuple[str, str], ...] = (
+    (DEFAULT_FREE_MODEL, "DeepSeek V4.1 Flash Free"),
+    ("big-pickle", "Big Pickle"),
+    ("mimo-v2.6-flash-free", "MiMo V2.6 Flash Free"),
+    ("nemotron-3.5-lightning-free", "Nemotron 3.5 Lightning Free"),
+    ("nemotron-3.5-super-vl-free", "Nemotron 3.5 Super VL Free"),
+    ("tidepool-alpha-free", "Tidepool Alpha Free"),
+    ("seaglass-alpha-free", "Seaglass Alpha Free"),
+    ("iceman-free", "Iceman Free"),
+    ("flint-40b-free", "Flint 40B Free"),
+    ("hy4-flash-free", "Hy4 Flash Free"),
+)
 
 _HOME = Path.home()
 _PREFERRED_CONFIGS = [
@@ -178,6 +196,33 @@ def provider_credentials(provider_id: str) -> dict[str, str | None] | None:
     return None
 
 
+def free_choices() -> list[Choice]:
+    """Curated OpenCode Zen free models, using the existing OpenCode account key."""
+    if os.environ.get("OPENCODE_DISABLE_FREE_MODELS", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
+        return []
+    creds = provider_credentials("opencode") or {}
+    key = str(creds.get("api_key") or "").strip()
+    if not key:
+        return []
+    return [
+        Choice(
+            model=model_id,
+            label=label,
+            provider="OpenCode Free",
+            base_url=OPENCODE_FREE_BASE,
+            api_key=key,
+            source="free",
+            provider_id="opencode",
+        )
+        for model_id, label in FREE_MODELS
+    ]
+
+
 def load_opencode_choices() -> list[Choice]:
     """Collect every model declared in OpenCode's config files."""
     auth = _load_auth()
@@ -189,6 +234,14 @@ def load_opencode_choices() -> list[Choice]:
 
     choices: list[Choice] = []
     seen: set[tuple[str, str]] = set()
+
+    # Free OpenCode models go first so they are easy to find and become the
+    # first-run default when no paid provider has been chosen yet.
+    if "opencode" not in disabled:
+        for choice in free_choices():
+            if choice.key not in seen:
+                seen.add(choice.key)
+                choices.append(choice)
 
     for doc in docs:
         providers = doc.get("provider") or {}
@@ -244,7 +297,14 @@ def load_opencode_choices() -> list[Choice]:
             seen.add(choice.key)
             choices.append(choice)
 
-    choices.sort(key=lambda c: (c.provider.lower(), c.label.lower()))
+    free_order = {model: index for index, (model, _label) in enumerate(FREE_MODELS)}
+
+    def sort_key(choice: Choice) -> tuple[str, int, int, str]:
+        if choice.source == "free":
+            return ("", 0, free_order.get(choice.model, 999), choice.label.lower())
+        return (choice.provider.lower(), 1, 0, choice.label.lower())
+
+    choices.sort(key=sort_key)
     return choices
 
 
