@@ -22,7 +22,7 @@ MarkizAgent reuses the providers, models and keys already configured in
 OpenCode. Press F2 to pick a model — you do not need to paste keys again and
 you do not need a MARKIZ_API_KEY. If you are signed in to OpenCode, the
 free-models section is included automatically and a fresh install starts on
-deepseek-v4.1-flash-free.
+big-pickle.
 
 F3 is optional. Use it only when you want to add a provider that OpenCode does
 not know about. Those keys are stored locally in

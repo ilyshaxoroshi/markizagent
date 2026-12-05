@@ -26,10 +26,10 @@ KNOWN_BASE_URLS = {
 # OpenCode Zen's limited-time free coding models. They use the OpenCode
 # account key from auth.json, so no separate MarkizAgent key is needed.
 OPENCODE_FREE_BASE = "https://opencode.ai/inference/openai/v1"
-DEFAULT_FREE_MODEL = "deepseek-v4.1-flash-free"
+DEFAULT_FREE_MODEL = "big-pickle"
 FREE_MODELS: tuple[tuple[str, str], ...] = (
-    (DEFAULT_FREE_MODEL, "DeepSeek V4.1 Flash Free"),
-    ("big-pickle", "Big Pickle"),
+    (DEFAULT_FREE_MODEL, "Big Pickle"),
+    ("deepseek-v4.1-flash-free", "DeepSeek V4.1 Flash Free"),
     ("mimo-v2.6-flash-free", "MiMo V2.6 Flash Free"),
     ("nemotron-3.5-lightning-free", "Nemotron 3.5 Lightning Free"),
     ("nemotron-3.5-super-vl-free", "Nemotron 3.5 Super VL Free"),

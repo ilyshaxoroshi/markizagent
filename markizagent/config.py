@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 APP_NAME = "MarkizAgent"
-VERSION = "1.9.0"
+VERSION = "1.9.1"
 PREFS_PATH = Path.home() / ".markizagent" / "config.json"
 
 INSTRUCTION_FILES = ("AGENTS.md", "MARKIZ.md")
@@ -302,7 +302,7 @@ def build_config(
             try:
                 from .providers import DEFAULT_FREE_MODEL
             except Exception:
-                DEFAULT_FREE_MODEL = "deepseek-v4.1-flash-free"
+                DEFAULT_FREE_MODEL = "big-pickle"
             free_candidate = next(
                 (
                     choice

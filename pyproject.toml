@@ -1,6 +1,6 @@
 [project]
 name = "markizagent"
-version = "1.9.0"
+version = "1.9.1"
 description = "MarkizAgent — a terminal AI coding agent with a beautiful TUI"
 readme = "README.md"
 requires-python = ">=3.10"

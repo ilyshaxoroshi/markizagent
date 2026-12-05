@@ -7,7 +7,7 @@ and runs shell commands.
 Open source under the MIT license.
 
 ```
-▌ markizagent   1.9.0                                  ready
+▌ markizagent   1.9.1                                  ready
 D:\projects\my-app              deepseek-chat · api.deepseek.com
 ────────────────────────────────────────────────────────────────
 you   14:32
@@ -30,7 +30,7 @@ gradient.
 
 ### Windows
 
-Download `MarkizAgent-1.9.0-setup.exe` from the
+Download `MarkizAgent-1.9.1-setup.exe` from the
 [Releases](https://github.com/ilyshaxoroshi/markizagent/releases) page and run
 it. The installer does not require administrator rights: it places the app in
 `%LOCALAPPDATA%\Programs\MarkizAgent` and adds that folder to your user `PATH`.
@@ -45,7 +45,7 @@ This launches the terminal version in the current folder — just like `opencode
 If `cmd` says the command cannot be found, close and reopen it.
 
 A portable build without an installer is available as
-`MarkizAgent-1.9.0-windows-x64.zip` in the same release.
+`MarkizAgent-1.9.1-windows-x64.zip` in the same release.
 
 ### From source
 
@@ -75,9 +75,9 @@ an OpenCode-synced model.
 
 When you are signed in to OpenCode, the **free models** section is included
 automatically. It contains the current OpenCode Zen free coding models such as
-`deepseek-v4.1-flash-free`, `big-pickle`, `mimo-v2.6-flash-free` and the
+`big-pickle`, `deepseek-v4.1-flash-free`, `mimo-v2.6-flash-free` and the
 Nemotron free models. A fresh install with no saved model starts on
-`deepseek-v4.1-flash-free`. Free models are limited-time offers from OpenCode;
+`big-pickle`. Free models are limited-time offers from OpenCode;
 if one disappears, run `/models` and pick another free model.
 
 If you are not using OpenCode, any OpenAI-compatible provider is supported.
