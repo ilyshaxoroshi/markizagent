@@ -23,7 +23,9 @@ uv pip install --python $python pyinstaller
     --hidden-import tkinter --hidden-import tkinter.filedialog `
     --hidden-import speech_recognition `
     --hidden-import speech_recognition.recognizers.google `
+    --hidden-import vosk `
     --collect-all _sounddevice_data `
+    --collect-all vosk `
     --collect-all textual `
     --copy-metadata textual --copy-metadata openai --copy-metadata rich `
     build_entry.py

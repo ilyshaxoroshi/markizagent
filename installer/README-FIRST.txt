@@ -1,4 +1,4 @@
-MarkizAgent 1.9.2 — Windows
+MarkizAgent 1.9.3 — Windows
 ============================
 
 Installation complete. Python is not required.
@@ -35,11 +35,15 @@ Controls
 --------
 F2            models
 F3            optional provider manager
-F4            voice input (microphone)
+F4            real-time voice input (microphone; press again to stop)
 Ctrl+O        attach files (native Windows dialog)
 Ctrl+Shift+O  built-in attachment browser
 Esc           stop a response
 F1            help
+
+The first voice input downloads the small Russian/English Vosk model (~46 MB)
+once into %USERPROFILE%\.markizagent\models. After that, dictation is local and
+works offline.
 
 Uninstall
 ---------

@@ -7,7 +7,7 @@ and runs shell commands.
 Open source under the MIT license.
 
 ```
-▌ markizagent   1.9.2                                  ready
+▌ markizagent   1.9.3                                  ready
 D:\projects\my-app              deepseek-chat · api.deepseek.com
 ────────────────────────────────────────────────────────────────
 you   14:32
@@ -28,14 +28,19 @@ gradient.
 
 ## Voice input
 
-Press `F4` or type `/voice` to dictate a prompt with the microphone. Speak
-normally: recording starts automatically and stops after a short silence, then
-the text is inserted into the prompt. Voice input uses the free Google Web
-Speech backend through `SpeechRecognition` and `sounddevice`, so it needs an
-internet connection and a working microphone.
+Press `F4` or type `/voice` to dictate a prompt with the microphone. Words
+appear in the prompt while you speak: recording starts automatically, partial
+results update in real time, and it stops after a short silence. Press `F4`
+again to finish early.
+
+Russian and English use the local Vosk engine, so audio never leaves the
+machine. The small speech model (~46 MB) is downloaded once into
+`%USERPROFILE%\.markizagent\models`. Other languages fall back to the free
+Google Web Speech backend, which needs an internet connection.
 
 The language follows the Windows UI language. Override it with
-`MARKIZ_SPEECH_LANG` (for example `ru-RU` or `en-US`). Optional tuning:
+`MARKIZ_SPEECH_LANG` (for example `ru-RU` or `en-US`) and point at a custom
+model with `MARKIZ_SPEECH_MODEL_PATH`. Optional tuning:
 `MARKIZ_SPEECH_TIMEOUT` (seconds to wait for speech), `MARKIZ_SPEECH_LIMIT`
 (maximum phrase length) and `MARKIZ_SPEECH_THRESHOLD`.
 
@@ -43,7 +48,7 @@ The language follows the Windows UI language. Override it with
 
 ### Windows
 
-Download `MarkizAgent-1.9.2-setup.exe` from the
+Download `MarkizAgent-1.9.3-setup.exe` from the
 [Releases](https://github.com/ilyshaxoroshi/markizagent/releases) page and run
 it. The installer does not require administrator rights: it places the app in
 `%LOCALAPPDATA%\Programs\MarkizAgent` and adds that folder to your user `PATH`.
@@ -58,7 +63,7 @@ This launches the terminal version in the current folder — just like `opencode
 If `cmd` says the command cannot be found, close and reopen it.
 
 A portable build without an installer is available as
-`MarkizAgent-1.9.2-windows-x64.zip` in the same release.
+`MarkizAgent-1.9.3-windows-x64.zip` in the same release.
 
 ### From source
 

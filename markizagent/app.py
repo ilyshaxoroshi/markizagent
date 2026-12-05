@@ -6,6 +6,7 @@ import asyncio
 import math
 import os
 import re
+import threading
 import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
@@ -374,7 +375,7 @@ class HelpScreen(ModalScreen[None]):
             ("esc", "stop the reply / clear attachments"),
             ("f2", "model picker"),
             ("f3", "providers (optional; OpenCode keys are reused)"),
-            ("f4", "voice input (uses the microphone)"),
+            ("f4", "real-time voice input (microphone)"),
             ("f1", "this help"),
             ("ctrl+l", "clear"),
             ("ctrl+q", "quit"),
@@ -1308,6 +1309,9 @@ class MarkizApp(App[None]):
         self._busy = False
         self._busy_since: float | None = None
         self._voice_busy = False
+        self._voice_stop: threading.Event | None = None
+        self._voice_prefix = ""
+        self._voice_committed = ""
         self._spin_index = 0
         self._stream_text = ""
         self._md: Markdown | None = None
@@ -2700,32 +2704,97 @@ class MarkizApp(App[None]):
             )
             return
         if self._voice_busy:
-            self.run_worker(self._add_notice("already listening", FAINT))
+            if self._voice_stop is not None:
+                self._voice_stop.set()
+                self.run_worker(self._add_notice("finishing voice…", FAINT))
             return
         self._voice_busy = True
+        self._voice_stop = threading.Event()
         self.run_worker(self._voice_worker())
 
     async def _voice_worker(self) -> None:
+        language = voice.speech_language()
+        streaming = voice.supports_streaming(language)
         try:
-            await self._add_notice("listening… speak now", ACCENT)
-            audio = await asyncio.to_thread(voice.record_microphone)
-            text = await asyncio.to_thread(voice.transcribe_audio, audio)
+            prompt = self.query_one("#prompt", PromptInput)
+            value = prompt.value
+            self._voice_prefix = value + (
+                " " if value and not value.endswith(" ") else ""
+            )
+            self._voice_committed = ""
+
+            if streaming and not voice.model_ready(language):
+                await self._add_notice(
+                    "downloading the speech model (one time, ~46 MB)…", MUTED
+                )
+                try:
+                    await asyncio.to_thread(voice.ensure_model, language)
+                except voice.VoiceError as exc:
+                    await self._add_notice(f"{exc} Using Google instead.", MUTED)
+                    streaming = False
+
+            if streaming:
+                await self._add_notice(
+                    "listening… speak now (f4 to stop)", ACCENT
+                )
+                await asyncio.to_thread(
+                    voice.stream_microphone,
+                    language,
+                    self._voice_partial_from_thread,
+                    self._voice_final_from_thread,
+                    self._voice_stop,
+                )
+            else:
+                await self._add_notice(f"listening… speak now ({language})", ACCENT)
+                audio = await asyncio.to_thread(
+                    voice.record_microphone, None, None, self._voice_stop
+                )
+                text = await asyncio.to_thread(
+                    voice.transcribe_audio, audio, language
+                )
+                self._voice_commit(text)
         except voice.VoiceError as exc:
             await self._add_notice(str(exc), ERR)
-            return
         except Exception as exc:  # noqa: BLE001 - keep the TUI alive
             await self._add_notice(f"voice input failed: {exc}", ERR)
-            return
         finally:
             self._voice_busy = False
+            self._voice_stop = None
+            self._voice_show("")
+            try:
+                self.query_one("#prompt", PromptInput).focus()
+            except Exception:
+                pass
 
-        prompt = self.query_one("#prompt", PromptInput)
-        value = prompt.value
-        if value and not value.endswith(" "):
-            value += " "
-        prompt.value = value + text
+    def _voice_partial_from_thread(self, text: str) -> None:
+        try:
+            self.call_from_thread(self._voice_show, text)
+        except Exception:
+            pass
+
+    def _voice_final_from_thread(self, text: str) -> None:
+        try:
+            self.call_from_thread(self._voice_commit, text)
+        except Exception:
+            pass
+
+    def _voice_show(self, partial: str) -> None:
+        try:
+            prompt = self.query_one("#prompt", PromptInput)
+        except Exception:
+            return
+        prompt.value = f"{self._voice_prefix}{self._voice_committed}{partial}"
         prompt.cursor_position = len(prompt.value)
-        prompt.focus()
+
+    def _voice_commit(self, text: str) -> None:
+        cleaned = " ".join(str(text or "").split()).strip()
+        if cleaned:
+            if self._voice_committed and not self._voice_committed.endswith(" "):
+                self._voice_committed += " "
+            self._voice_committed += cleaned
+            if not self._voice_committed.endswith(" "):
+                self._voice_committed += " "
+        self._voice_show("")
 
     # -- model switching ----------------------------------------------------
     def action_pick_model(self) -> None:
