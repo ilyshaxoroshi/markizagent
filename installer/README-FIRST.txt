@@ -1,4 +1,4 @@
-MarkizAgent 1.8.0 — Windows
+MarkizAgent 1.9.2 — Windows
 ============================
 
 Installation complete. Python is not required.
@@ -35,6 +35,7 @@ Controls
 --------
 F2            models
 F3            optional provider manager
+F4            voice input (microphone)
 Ctrl+O        attach files (native Windows dialog)
 Ctrl+Shift+O  built-in attachment browser
 Esc           stop a response

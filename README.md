@@ -7,7 +7,7 @@ and runs shell commands.
 Open source under the MIT license.
 
 ```
-▌ markizagent   1.9.1                                  ready
+▌ markizagent   1.9.2                                  ready
 D:\projects\my-app              deepseek-chat · api.deepseek.com
 ────────────────────────────────────────────────────────────────
 you   14:32
@@ -26,11 +26,24 @@ model replies are left-aligned.
 The header and the `markizagent` splash use an animated white-to-orange
 gradient.
 
+## Voice input
+
+Press `F4` or type `/voice` to dictate a prompt with the microphone. Speak
+normally: recording starts automatically and stops after a short silence, then
+the text is inserted into the prompt. Voice input uses the free Google Web
+Speech backend through `SpeechRecognition` and `sounddevice`, so it needs an
+internet connection and a working microphone.
+
+The language follows the Windows UI language. Override it with
+`MARKIZ_SPEECH_LANG` (for example `ru-RU` or `en-US`). Optional tuning:
+`MARKIZ_SPEECH_TIMEOUT` (seconds to wait for speech), `MARKIZ_SPEECH_LIMIT`
+(maximum phrase length) and `MARKIZ_SPEECH_THRESHOLD`.
+
 ## Installation
 
 ### Windows
 
-Download `MarkizAgent-1.9.1-setup.exe` from the
+Download `MarkizAgent-1.9.2-setup.exe` from the
 [Releases](https://github.com/ilyshaxoroshi/markizagent/releases) page and run
 it. The installer does not require administrator rights: it places the app in
 `%LOCALAPPDATA%\Programs\MarkizAgent` and adds that folder to your user `PATH`.
@@ -45,7 +58,7 @@ This launches the terminal version in the current folder — just like `opencode
 If `cmd` says the command cannot be found, close and reopen it.
 
 A portable build without an installer is available as
-`MarkizAgent-1.9.1-windows-x64.zip` in the same release.
+`MarkizAgent-1.9.2-windows-x64.zip` in the same release.
 
 ### From source
 

@@ -6,6 +6,11 @@ if (-not (Test-Path $python)) {
     throw ".venv not found. Run uv sync first."
 }
 
+$flac = Join-Path $PSScriptRoot ".venv\Lib\site-packages\speech_recognition\flac-win32.exe"
+if (-not (Test-Path $flac)) {
+    throw "SpeechRecognition FLAC converter not found. Run uv sync first."
+}
+
 uv sync
 uv pip install --python $python pyinstaller
 
@@ -14,7 +19,11 @@ uv pip install --python $python pyinstaller
     --workpath "$PSScriptRoot\build" `
     --specpath "$PSScriptRoot\build" `
     --add-data "$PSScriptRoot\markizagent\app.tcss;markizagent" `
+    --add-data "$flac;speech_recognition" `
     --hidden-import tkinter --hidden-import tkinter.filedialog `
+    --hidden-import speech_recognition `
+    --hidden-import speech_recognition.recognizers.google `
+    --collect-all _sounddevice_data `
     --collect-all textual `
     --copy-metadata textual --copy-metadata openai --copy-metadata rich `
     build_entry.py

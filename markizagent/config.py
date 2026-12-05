@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 APP_NAME = "MarkizAgent"
-VERSION = "1.9.1"
+VERSION = "1.9.2"
 PREFS_PATH = Path.home() / ".markizagent" / "config.json"
 
 INSTRUCTION_FILES = ("AGENTS.md", "MARKIZ.md")

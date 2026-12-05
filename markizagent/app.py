@@ -32,6 +32,7 @@ from textual.widgets import (
 from textual.widgets.option_list import Option
 
 from .agent import Agent
+from . import voice
 from .accounts import (
     PRESET_BY_ID,
     PRESETS,
@@ -343,6 +344,7 @@ class HelpScreen(ModalScreen[None]):
             ("/help", "this help"),
             ("/models", "pick a model (free, OpenCode sync and endpoint)"),
             ("/model <id>", "set a model id directly"),
+            ("/voice", "record a prompt with the microphone"),
             ("/new", "open a new session tab"),
             ("/close", "close the current tab"),
             ("/compact", "summarize the conversation into a detailed checkpoint"),
@@ -372,6 +374,7 @@ class HelpScreen(ModalScreen[None]):
             ("esc", "stop the reply / clear attachments"),
             ("f2", "model picker"),
             ("f3", "providers (optional; OpenCode keys are reused)"),
+            ("f4", "voice input (uses the microphone)"),
             ("f1", "this help"),
             ("ctrl+l", "clear"),
             ("ctrl+q", "quit"),
@@ -1270,6 +1273,7 @@ class MarkizApp(App[None]):
         Binding("escape", "escape_action", "Stop / clear", show=False),
         Binding("f2", "pick_model", "Models", show=False),
         Binding("f3", "pick_providers", "Providers", show=False),
+        Binding("f4", "voice_input", "Voice", show=False),
         Binding("f1", "help", "Help", show=False),
     ]
 
@@ -1303,6 +1307,7 @@ class MarkizApp(App[None]):
         self._gradient_phase = 0.0
         self._busy = False
         self._busy_since: float | None = None
+        self._voice_busy = False
         self._spin_index = 0
         self._stream_text = ""
         self._md: Markdown | None = None
@@ -1742,6 +1747,9 @@ class MarkizApp(App[None]):
             hint.append("     ", style="")
             hint.append("f2", style=f"bold {ACCENT}")
             hint.append(" models", style=MUTED)
+            hint.append("     ", style="")
+            hint.append("f4", style=f"bold {ACCENT}")
+            hint.append(" voice", style=MUTED)
             hint.append("     ", style="")
             hint.append("ctrl+n", style=f"bold {ACCENT}")
             hint.append(" tab", style=MUTED)
@@ -2583,6 +2591,8 @@ class MarkizApp(App[None]):
                 )
             else:
                 self.action_pick_model()
+        elif cmd == "/voice":
+            self.action_voice_input()
         elif cmd == "/tools":
             names = ", ".join(schema["function"]["name"] for schema in self.tools.schemas())
             await self._add_notice(names)
@@ -2681,6 +2691,41 @@ class MarkizApp(App[None]):
             await self._add_notice(info)
         else:
             await self._add_notice(f"unknown command {cmd} — try /help", ACCENT)
+
+    # -- voice input --------------------------------------------------------
+    def action_voice_input(self) -> None:
+        if self._busy:
+            self.run_worker(
+                self._add_notice("still working — press esc to stop first", ACCENT)
+            )
+            return
+        if self._voice_busy:
+            self.run_worker(self._add_notice("already listening", FAINT))
+            return
+        self._voice_busy = True
+        self.run_worker(self._voice_worker())
+
+    async def _voice_worker(self) -> None:
+        try:
+            await self._add_notice("listening… speak now", ACCENT)
+            audio = await asyncio.to_thread(voice.record_microphone)
+            text = await asyncio.to_thread(voice.transcribe_audio, audio)
+        except voice.VoiceError as exc:
+            await self._add_notice(str(exc), ERR)
+            return
+        except Exception as exc:  # noqa: BLE001 - keep the TUI alive
+            await self._add_notice(f"voice input failed: {exc}", ERR)
+            return
+        finally:
+            self._voice_busy = False
+
+        prompt = self.query_one("#prompt", PromptInput)
+        value = prompt.value
+        if value and not value.endswith(" "):
+            value += " "
+        prompt.value = value + text
+        prompt.cursor_position = len(prompt.value)
+        prompt.focus()
 
     # -- model switching ----------------------------------------------------
     def action_pick_model(self) -> None:
