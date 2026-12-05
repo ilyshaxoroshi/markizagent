@@ -6,6 +6,8 @@ and runs shell commands.
 
 Open source under the MIT license.
 
+**Website:** [ilyshaxoroshi.github.io/markizagent](https://ilyshaxoroshi.github.io/markizagent/) · **Releases:** [latest](https://github.com/ilyshaxoroshi/markizagent/releases/latest)
+
 ```
 ▌ markizagent   1.9.3                                  ready
 D:\projects\my-app              deepseek-chat · api.deepseek.com
