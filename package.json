@@ -1,0 +1,17 @@
+{
+  "name": "markizagent",
+  "version": "1.9.5",
+  "private": true,
+  "description": "MarkizAgent Android app — Capacitor shell for the web GUI (markizagent/web). The agent engine runs via `markizagent --serve`.",
+  "scripts": {
+    "cap:sync": "cap sync android",
+    "android:build": "cap sync android && cd android && gradlew.bat assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1"
+  }
+}

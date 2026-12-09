@@ -19,6 +19,7 @@ uv pip install --python $python pyinstaller
     --workpath "$PSScriptRoot\build" `
     --specpath "$PSScriptRoot\build" `
     --add-data "$PSScriptRoot\markizagent\app.tcss;markizagent" `
+    --add-data "$PSScriptRoot\markizagent\web;markizagent\web" `
     --add-data "$flac;speech_recognition" `
     --hidden-import tkinter --hidden-import tkinter.filedialog `
     --hidden-import speech_recognition `

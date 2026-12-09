@@ -98,7 +98,7 @@
     // fill in the exact version. If it doesn't (offline, rate-limited),
     // the page still says "latest" instead of a stale hardcoded number.
     document
-      .querySelectorAll("[data-download-setup], [data-download-portable]")
+      .querySelectorAll("[data-download-setup], [data-download-portable], [data-download-apk]")
       .forEach((link) => {
         link.href = RELEASES_LATEST;
       });
@@ -135,6 +135,12 @@
       if (portable?.browser_download_url) {
         document.querySelectorAll("[data-download-portable]").forEach((link) => {
           link.href = portable.browser_download_url;
+        });
+      }
+      const apk = findAsset(assets, /android.*\.apk$/i) || findAsset(assets, /\.apk$/i);
+      if (apk?.browser_download_url) {
+        document.querySelectorAll("[data-download-apk]").forEach((link) => {
+          link.href = apk.browser_download_url;
         });
       }
     } catch {

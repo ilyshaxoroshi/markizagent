@@ -19,6 +19,6 @@ New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot "dist") -Force | Out
 & $makensis /V2 /INPUTCHARSET UTF8 (Join-Path $PSScriptRoot "installer.nsi")
 if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE" }
 
-$setup = Join-Path $PSScriptRoot "dist\MarkizAgent-1.9.4-setup.exe"
+$setup = Join-Path $PSScriptRoot "dist\MarkizAgent-1.9.5-setup.exe"
 if (-not (Test-Path $setup)) { throw "installer was not created" }
 Get-Item $setup | Select-Object FullName, Length

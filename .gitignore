@@ -18,6 +18,9 @@ dist/
 # Local scratch notes
 test.md
 
+# Android / Capacitor build
+node_modules/
+
 # OS / editor
 .DS_Store
 Thumbs.db

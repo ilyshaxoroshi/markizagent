@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MarkizAgent</string>
+    <string name="title_activity_main">MarkizAgent</string>
+    <string name="package_name">com.markizagent.app</string>
+    <string name="custom_url_scheme">com.markizagent.app</string>
+</resources>

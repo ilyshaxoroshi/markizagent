@@ -1,0 +1,13 @@
+{
+  "appId": "com.markizagent.app",
+  "appName": "MarkizAgent",
+  "webDir": "markizagent/web",
+  "backgroundColor": "#08080a",
+  "server": {
+    "cleartext": true,
+    "androidScheme": "http"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

@@ -2956,6 +2956,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("-m", "--model", help="Model name (overrides MARKIZ_MODEL)")
     parser.add_argument("--base-url", help="OpenAI-compatible base URL")
     parser.add_argument("--yolo", action="store_true", help="Skip approval prompts (dangerous)")
+    parser.add_argument("--serve", action="store_true", help="Serve the web GUI instead of the TUI")
+    parser.add_argument("--host", default="127.0.0.1", help="Web GUI bind host (with --serve)")
+    parser.add_argument("--port", type=int, default=8765, help="Web GUI port (with --serve)")
     parser.add_argument("-v", "--version", action="version", version=f"{APP_NAME} {VERSION}")
     args = parser.parse_args(argv)
 
@@ -2965,6 +2968,11 @@ def main(argv: list[str] | None = None) -> None:
         base_url=args.base_url,
         yolo=args.yolo,
     )
+    if args.serve:
+        from .server import serve
+
+        serve(config, host=args.host, port=args.port)
+        return
     MarkizApp(config).run()
 
 

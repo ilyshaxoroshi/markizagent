@@ -9,7 +9,7 @@ Open source under the MIT license.
 **Website:** [ilyshaxoroshi.github.io/markizagent](https://ilyshaxoroshi.github.io/markizagent/) · **Releases:** [latest](https://github.com/ilyshaxoroshi/markizagent/releases/latest)
 
 ```
-▌ markizagent   1.9.4                                  ready
+▌ markizagent   1.9.5                                  ready
 D:\projects\my-app              deepseek-chat · api.deepseek.com
 ────────────────────────────────────────────────────────────────
 you   14:32
@@ -50,7 +50,7 @@ model with `MARKIZ_SPEECH_MODEL_PATH`. Optional tuning:
 
 ### Windows
 
-Download `MarkizAgent-1.9.4-setup.exe` from the
+Download `MarkizAgent-1.9.5-setup.exe` from the
 [Releases](https://github.com/ilyshaxoroshi/markizagent/releases) page and run
 it. The installer does not require administrator rights: it places the app in
 `%LOCALAPPDATA%\Programs\MarkizAgent` and adds that folder to your user `PATH`.
@@ -65,7 +65,7 @@ This launches the terminal version in the current folder — just like `opencode
 If `cmd` says the command cannot be found, close and reopen it.
 
 A portable build without an installer is available as
-`MarkizAgent-1.9.4-windows-x64.zip` in the same release.
+`MarkizAgent-1.9.5-windows-x64.zip` in the same release.
 
 ### Android (Termux)
 
@@ -103,6 +103,35 @@ Notes:
   for Textual/Rich/httpx wheels.
 - On ARM Linux desktops (e.g. Raspberry Pi) you can opt back into the full
   stack with `pip install ".[sdk,voice]"` or `uv sync --extra sdk --extra voice`.
+
+### Web GUI & Android app
+
+The same agent also serves a polished mobile-first web GUI:
+
+```powershell
+markizagent --serve --port 8765          # desktop: http://localhost:8765
+markizagent --serve --host 0.0.0.0 --port 8765   # reachable from your phone on the same Wi-Fi
+```
+
+Streaming replies, tool calls with Allow/Deny confirmations, tabs (chats),
+model picker, file attachments, browser voice input, and a Settings panel
+where you can paste an API key + base URL + model (saved to the same
+`~/.markizagent/accounts.json` as the desktop F3 manager).
+
+The **Android APK** (`MarkizAgent-<version>-android.apk` in Releases) is a
+Capacitor WebView shell around this GUI. The agent engine itself runs
+wherever you run `markizagent --serve` — on your PC, or in Termux on the
+same phone (`http://localhost:8765`). In the app's Settings, set the server
+URL accordingly; API keys are entered there too and stored on the server
+machine only.
+
+Rebuild the APK from source (JDK 17+, Android SDK platform 36):
+
+```powershell
+npm install
+npx cap sync android
+cd android && .\gradlew.bat assembleDebug
+```
 
 ### From source
 

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MarkizAgent</title>
+  <meta name="theme-color" content="#08080a">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">▌</span><span>markizagent</span></div>
+        <div class="topbar-actions">
+          <span class="conn" id="conn" title="Connection status"><span class="conn-dot"></span><span class="conn-label">connecting</span></span>
+          <button class="icon-btn" id="settingsBtn" type="button" title="Settings" aria-label="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="topbar-row controls-row">
+        <div class="control-group">
+          <label class="control-label" for="sessionSelect">Chat</label>
+          <div class="select-wrap">
+            <select id="sessionSelect"></select>
+          </div>
+          <button class="chip-btn" id="newSessionBtn" type="button" title="New chat">+ New</button>
+        </div>
+        <div class="control-group grow">
+          <label class="control-label" for="modelSelect">Model</label>
+          <div class="select-wrap">
+            <select id="modelSelect"><option value="">loading models…</option></select>
+          </div>
+        </div>
+        <span class="ctx-label" id="ctxLabel" title="Context usage"></span>
+      </div>
+    </header>
+
+    <main class="messages" id="messages">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-logo">▌</div>
+        <h1>What should we build?</h1>
+        <p>Ask anything about this project. MarkizAgent can read files, edit code and run commands.</p>
+        <div class="suggestions">
+          <button type="button" class="suggestion">Explain what this project does</button>
+          <button type="button" class="suggestion">Find TODOs and FIXMEs</button>
+          <button type="button" class="suggestion">Run the tests and fix failures</button>
+        </div>
+      </div>
+    </main>
+
+    <div class="composer-wrap">
+      <div class="attach-chips" id="attachChips" hidden></div>
+      <div class="composer">
+        <button class="icon-btn composer-btn" id="attachBtn" type="button" title="Attach files" aria-label="Attach files">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
+        <textarea id="input" rows="1" placeholder="Message MarkizAgent…" autocomplete="off"></textarea>
+        <button class="icon-btn composer-btn voice-btn" id="voiceBtn" type="button" title="Voice input" aria-label="Voice input" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
+        </button>
+        <button class="send-btn" id="sendBtn" type="button" aria-label="Send">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg>
+        </button>
+        <button class="send-btn stop-btn" id="stopBtn" type="button" aria-label="Stop" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+        </button>
+      </div>
+      <p class="composer-note" id="composerNote">Enter to send · Shift+Enter for a new line</p>
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" multiple hidden>
+
+  <div class="overlay" id="confirmOverlay" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <p class="sheet-eyebrow">Confirmation required</p>
+      <h2 id="confirmTitle">Allow this action?</h2>
+      <pre class="confirm-detail" id="confirmDetail"></pre>
+      <div class="sheet-actions">
+        <button class="btn btn-ghost" id="confirmDeny" type="button">Deny</button>
+        <button class="btn btn-primary" id="confirmAllow" type="button">Allow</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="settingsOverlay" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <p class="sheet-eyebrow">Settings</p>
+      <h2 id="settingsTitle">Provider &amp; connection</h2>
+
+      <p class="sheet-section">Provider &amp; API key</p>
+      <p class="key-status" id="keyStatus">Checking key status…</p>
+      <label class="field-label" for="apiKeyInput">API key</label>
+      <input class="text-input" id="apiKeyInput" type="password" autocomplete="off" placeholder="sk-…">
+      <label class="field-label" for="baseUrlInput">Base URL</label>
+      <input class="text-input" id="baseUrlInput" type="url" inputmode="url" placeholder="https://api.deepseek.com/v1">
+      <label class="field-label" for="modelInput">Model</label>
+      <input class="text-input" id="modelInput" type="text" autocomplete="off" placeholder="deepseek-chat">
+      <button class="btn btn-primary btn-wide" id="saveKeyBtn" type="button">Save key &amp; apply</button>
+      <p class="sheet-note sheet-note-small">
+        Saved on the server machine in <code>~/.markizagent/accounts.json</code> — the same
+        storage as F3 on desktop. Leave Base URL empty for OpenAI. Local servers
+        (Ollama / LM Studio) work without a key.
+      </p>
+
+      <hr class="sheet-divider">
+      <p class="sheet-section">Connection</p>
+      <p class="sheet-note">
+        In the browser this can stay empty. In the Android app, point it at the
+        machine running <code>markizagent --serve</code> — for example your PC
+        on the same Wi-Fi, or <code>http://localhost:8765</code> when the server
+        runs in Termux on this phone.
+      </p>
+      <label class="field-label" for="serverUrlInput">Server URL</label>
+      <input class="text-input" id="serverUrlInput" type="url" inputmode="url" placeholder="http://localhost:8765">
+      <label class="toggle-row">
+        <input type="checkbox" id="yoloToggle">
+        <span>Skip confirmations (--yolo)</span>
+      </label>
+      <div class="sheet-actions">
+        <button class="btn btn-ghost" id="settingsClose" type="button">Close</button>
+        <button class="btn btn-primary" id="settingsSave" type="button">Save &amp; reconnect</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+</body>
+</html>
