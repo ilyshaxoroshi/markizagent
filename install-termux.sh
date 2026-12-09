@@ -20,7 +20,10 @@ fi
 echo "==> Installing Termux packages (python, git, curl, flac, termux-api)…"
 pkg install -y python git curl flac termux-api
 
-python3 -m pip install --upgrade pip
+# NOTE: never `pip install --upgrade pip` in Termux — Termux patches pip to
+# forbid installing/upgrading pip itself ("Installing pip is forbidden…").
+# The pip bundled with Termux's python package is the right one.
+python3 -m pip --version
 
 # Work from a repo checkout if we are in one; otherwise clone.
 if [ ! -f "pyproject.toml" ]; then
