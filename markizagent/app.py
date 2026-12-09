@@ -370,7 +370,7 @@ class HelpScreen(ModalScreen[None]):
         keys = [
             ("enter", "send"),
             ("up / down", "prompt history"),
-            ("ctrl+o", "attach with the Windows file picker"),
+            ("ctrl+o", "attach files (native picker on Windows)"),
             ("ctrl+shift+o", "attach via the built-in browser (folders, sorting)"),
             ("esc", "stop the reply / clear attachments"),
             ("f2", "model picker"),
@@ -1562,7 +1562,7 @@ class MarkizApp(App[None]):
             yield Static("›", id="caret")
             yield PromptInput(placeholder=" Message markizagent  ·  enter to send", id="prompt")
             attach = Static("+ attach", id="attach-btn")
-            attach.tooltip = "Open the Windows file picker (ctrl+o)"
+            attach.tooltip = "Attach files (ctrl+o)"
             yield attach
             stop = Static("■ stop", id="stop-btn")
             stop.tooltip = "Stop generating (esc)"
@@ -2013,6 +2013,9 @@ class MarkizApp(App[None]):
         return True
 
     def action_attach_files(self) -> None:
+        if os.name != "nt":
+            self.action_attach_files_browser()
+            return
         if self._native_open:
             return
         self._native_open = True
@@ -2714,7 +2717,8 @@ class MarkizApp(App[None]):
 
     async def _voice_worker(self) -> None:
         language = voice.speech_language()
-        streaming = voice.supports_streaming(language)
+        termux = voice.is_termux()
+        streaming = (not termux) and voice.supports_streaming(language)
         try:
             prompt = self.query_one("#prompt", PromptInput)
             value = prompt.value
@@ -2744,6 +2748,18 @@ class MarkizApp(App[None]):
                     self._voice_final_from_thread,
                     self._voice_stop,
                 )
+            elif termux:
+                await self._add_notice(
+                    f"listening… speak now ({language} · Termux voice, f4 to stop)",
+                    ACCENT,
+                )
+                audio = await asyncio.to_thread(
+                    voice.record_termux, self._voice_stop
+                )
+                text = await asyncio.to_thread(
+                    voice.transcribe_audio, audio, language
+                )
+                self._voice_commit(text)
             else:
                 await self._add_notice(f"listening… speak now ({language})", ACCENT)
                 audio = await asyncio.to_thread(

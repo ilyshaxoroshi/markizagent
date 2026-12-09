@@ -1,13 +1,25 @@
 [project]
 name = "markizagent"
-version = "1.9.3"
+version = "1.9.4"
 description = "MarkizAgent — a terminal AI coding agent with a beautiful TUI"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "textual>=0.80",
-    "openai>=1.40",
     "rich>=13.7",
+    "httpx>=0.27",
+    # Desktop voice + the full OpenAI SDK. Excluded on Android/Termux and
+    # other environments without suitable wheels; the stdlib fallback client
+    # in httpclient.py covers the API there. Opt back in with .[sdk,voice].
+    "openai>=1.40; sys_platform == 'win32' or sys_platform == 'darwin' or (sys_platform == 'linux' and platform_machine == 'x86_64')",
+    "SpeechRecognition>=3.10; sys_platform == 'win32' or sys_platform == 'darwin' or (sys_platform == 'linux' and platform_machine == 'x86_64')",
+    "sounddevice>=0.4; sys_platform == 'win32' or sys_platform == 'darwin' or (sys_platform == 'linux' and platform_machine == 'x86_64')",
+    "vosk>=0.3.45; sys_platform == 'win32' or sys_platform == 'darwin' or (sys_platform == 'linux' and platform_machine == 'x86_64')",
+]
+
+[project.optional-dependencies]
+sdk = ["openai>=1.40"]
+voice = [
     "SpeechRecognition>=3.10",
     "sounddevice>=0.4",
     "vosk>=0.3.45",

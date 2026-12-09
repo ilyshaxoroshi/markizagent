@@ -2,7 +2,7 @@ Unicode true
 ManifestDPIAware true
 
 !define APP_NAME "MarkizAgent"
-!define APP_VERSION "1.9.3"
+!define APP_VERSION "1.9.4"
 !define APP_PUBLISHER "MarkizAgent contributors"
 !define APP_URL "https://github.com/ilyshaxoroshi/markizagent"
 !define APP_EXE "markizagent.exe"

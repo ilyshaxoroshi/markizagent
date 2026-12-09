@@ -67,7 +67,7 @@
             View on GitHub
           </a>
         </div>
-        <p class="hero-note">No admin rights · Python not required · <span data-release>1.9.3</span></p>
+        <p class="hero-note">No admin rights · Python not required · v<span data-release>latest</span></p>
       </div>
 
       <div class="hero-terminal-wrap" aria-label="MarkizAgent terminal preview">
@@ -81,7 +81,7 @@
           <div class="terminal-body">
             <div class="term-head">
               <span class="term-logo">▌ markizagent</span>
-              <span class="term-version" data-release>1.9.3</span>
+              <span class="term-version">v<span data-release>latest</span></span>
               <span class="term-ready">ready</span>
             </div>
             <div class="term-path">
@@ -168,7 +168,7 @@
     <section class="section voice-section" id="voice">
       <div class="container voice-grid">
         <div class="voice-copy">
-          <p class="eyebrow"><span class="new-badge">New</span> MarkizAgent 1.9.3</p>
+          <p class="eyebrow"><span class="new-badge">New</span> MarkizAgent v<span data-release>latest</span></p>
           <h2>Talk. Watch it <span class="gradient-text">type.</span></h2>
           <p class="voice-lede">Dictation that streams into the prompt instead of dumping a paragraph after you stop talking. F4 starts listening, F4 again finishes early.</p>
           <ul class="check-list">
@@ -212,7 +212,7 @@
             <span class="step-number">01</span>
             <div>
               <h3>Download the installer</h3>
-              <p>Grab the latest setup from GitHub Releases. <span data-release>1.9.3</span> is current.</p>
+              <p>Grab the latest setup from GitHub Releases. v<span data-release>latest</span> is current — this button always points at the newest build.</p>
               <div class="step-actions">
                 <a class="button button-primary" href="https://github.com/ilyshaxoroshi/markizagent/releases/latest" data-download-setup>Download setup.exe</a>
                 <a class="text-link" href="https://github.com/ilyshaxoroshi/markizagent/releases/latest" data-download-portable>Portable zip <span>↗</span></a>
@@ -258,6 +258,21 @@
             <p>The installer is not code-signed. Windows may show “More info → Run anyway”. The source and checksums are public.</p>
           </div>
         </aside>
+      </div>
+
+      <div class="android-panel">
+        <div class="android-copy">
+          <p class="eyebrow">Android · Termux</p>
+          <h3>On your phone? <span class="gradient-text">Termux works.</span></h3>
+          <p>The core is pure Python, so it installs cleanly in Termux — no Rust wheels, no native mics. Voice goes through Termux:API when available.</p>
+        </div>
+        <div class="android-command">
+          <div class="code-line">
+            <code>git clone https://github.com/ilyshaxoroshi/markizagent.git &amp;&amp; cd markizagent &amp;&amp; bash install-termux.sh &amp;&amp; markizagent</code>
+            <button class="copy-button" type="button" data-copy="git clone https://github.com/ilyshaxoroshi/markizagent.git && cd markizagent && bash install-termux.sh && markizagent">Copy</button>
+          </div>
+          <p class="android-note">Needs the Termux app (+ Termux:API app for voice). Full steps in the <a href="https://github.com/ilyshaxoroshi/markizagent#android-termux">README</a>.</p>
+        </div>
       </div>
     </section>
 

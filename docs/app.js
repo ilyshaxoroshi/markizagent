@@ -3,7 +3,7 @@
 
   const REPO = "ilyshaxoroshi/markizagent";
   const API = `https://api.github.com/repos/${REPO}/releases/latest`;
-  const RELEASES = `https://github.com/${REPO}/releases`;
+  const RELEASES_LATEST = `https://github.com/${REPO}/releases/latest`;
 
   const onReady = (fn) => {
     if (document.readyState === "loading") {
@@ -93,9 +93,22 @@
   }
 
   async function loadLatestRelease() {
+    // Point buttons at the newest release page immediately; if the API
+    // answers in time we upgrade the links to direct asset downloads and
+    // fill in the exact version. If it doesn't (offline, rate-limited),
+    // the page still says "latest" instead of a stale hardcoded number.
+    document
+      .querySelectorAll("[data-download-setup], [data-download-portable]")
+      .forEach((link) => {
+        link.href = RELEASES_LATEST;
+      });
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 6000);
     try {
       const response = await fetch(API, {
         headers: { Accept: "application/vnd.github+json" },
+        signal: controller.signal,
       });
       if (!response.ok) return;
       const release = await response.json();
@@ -107,27 +120,27 @@
       });
 
       const assets = Array.isArray(release.assets) ? release.assets : [];
-      const setup = findAsset(assets, /-setup\.exe$/i);
-      const portable = findAsset(assets, /-windows-x64\.zip$/i);
+      const setup =
+        findAsset(assets, /setup.*\.exe$/i) ||
+        findAsset(assets, /\.exe$/i);
+      const portable =
+        findAsset(assets, /windows-x64.*\.zip$/i) ||
+        findAsset(assets, /\.zip$/i);
 
-      if (setup) {
+      if (setup?.browser_download_url) {
         document.querySelectorAll("[data-download-setup]").forEach((link) => {
           link.href = setup.browser_download_url;
         });
       }
-      if (portable) {
+      if (portable?.browser_download_url) {
         document.querySelectorAll("[data-download-portable]").forEach((link) => {
           link.href = portable.browser_download_url;
         });
       }
-
-      if (!setup && !portable) {
-        document.querySelectorAll("[data-download-setup], [data-download-portable]").forEach((link) => {
-          link.href = RELEASES;
-        });
-      }
     } catch {
-      // Keep the static release links when the GitHub API is unavailable.
+      // Keep the /releases/latest links when the GitHub API is unavailable.
+    } finally {
+      window.clearTimeout(timer);
     }
   }
 

@@ -1,4 +1,4 @@
-MarkizAgent 1.9.3 — Windows
+MarkizAgent 1.9.4 — Windows
 ============================
 
 Installation complete. Python is not required.

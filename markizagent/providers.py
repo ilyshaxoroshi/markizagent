@@ -316,7 +316,10 @@ async def fetch_endpoint_models(
     timeout: float = 20.0,
 ) -> list[Choice]:
     """Ask an OpenAI-compatible endpoint for its model list."""
-    from openai import AsyncOpenAI
+    try:
+        from openai import AsyncOpenAI
+    except ImportError:  # Termux/minimal installs: stdlib fallback client
+        from .httpclient import FallbackClient as AsyncOpenAI
 
     client = AsyncOpenAI(
         api_key=api_key or "not-needed",

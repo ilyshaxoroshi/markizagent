@@ -8,7 +8,10 @@ import re
 import time
 from typing import Any, Protocol
 
-from openai import AsyncOpenAI
+try:
+    from openai import AsyncOpenAI
+except ImportError:  # Termux/minimal installs: stdlib fallback client
+    from .httpclient import FallbackClient as AsyncOpenAI
 
 from .attachments import Attachment
 from .config import Config

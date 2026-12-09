@@ -9,7 +9,7 @@ Open source under the MIT license.
 **Website:** [ilyshaxoroshi.github.io/markizagent](https://ilyshaxoroshi.github.io/markizagent/) · **Releases:** [latest](https://github.com/ilyshaxoroshi/markizagent/releases/latest)
 
 ```
-▌ markizagent   1.9.3                                  ready
+▌ markizagent   1.9.4                                  ready
 D:\projects\my-app              deepseek-chat · api.deepseek.com
 ────────────────────────────────────────────────────────────────
 you   14:32
@@ -50,7 +50,7 @@ model with `MARKIZ_SPEECH_MODEL_PATH`. Optional tuning:
 
 ### Windows
 
-Download `MarkizAgent-1.9.3-setup.exe` from the
+Download `MarkizAgent-1.9.4-setup.exe` from the
 [Releases](https://github.com/ilyshaxoroshi/markizagent/releases) page and run
 it. The installer does not require administrator rights: it places the app in
 `%LOCALAPPDATA%\Programs\MarkizAgent` and adds that folder to your user `PATH`.
@@ -65,7 +65,44 @@ This launches the terminal version in the current folder — just like `opencode
 If `cmd` says the command cannot be found, close and reopen it.
 
 A portable build without an installer is available as
-`MarkizAgent-1.9.3-windows-x64.zip` in the same release.
+`MarkizAgent-1.9.4-windows-x64.zip` in the same release.
+
+### Android (Termux)
+
+MarkizAgent runs in [Termux](https://termux.dev) on Android. Install the
+Termux app, open it and run:
+
+```bash
+pkg install -y git curl
+git clone https://github.com/ilyshaxoroshi/markizagent.git
+cd markizagent
+bash install-termux.sh
+markizagent
+```
+
+The script installs Python, git, `flac` and the Termux:API command-line
+tools, then installs MarkizAgent with pip. On Android the heavy desktop
+dependencies (the `openai` SDK with its Rust wheels, `vosk`, `sounddevice`)
+are skipped automatically: the core is pure Python (Textual + Rich + httpx)
+and model calls go through a built-in stdlib HTTP client. MCP stdio servers,
+tabs, attachments (built-in browser — there is no Tk picker on Android),
+tool use and shell commands (`sh -c`) all work.
+
+Voice on Android is best-effort: with the
+[Termux:API app](https://f-droid.org/packages/com.termux.api/) installed,
+`F4` records via `termux-microphone-record` and transcribes through Google
+(batch, not streaming — local Vosk is not available on Android). It needs an
+internet connection and the `flac` package, both handled by the script when
+possible.
+
+Notes:
+
+- Configure a provider with `F3`, a `.env` file, or OpenCode if you run it
+  in Termux too — the same `~/.local/share/opencode/auth.json` sync applies.
+- First install builds nothing heavy, but `pip` still needs network access
+  for Textual/Rich/httpx wheels.
+- On ARM Linux desktops (e.g. Raspberry Pi) you can opt back into the full
+  stack with `pip install ".[sdk,voice]"` or `uv sync --extra sdk --extra voice`.
 
 ### From source
 

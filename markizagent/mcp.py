@@ -25,7 +25,10 @@ from typing import Any
 try:  # openai>=3 ships its http client as httpx2
     import httpx2 as httpx
 except ImportError:  # pragma: no cover - older openai / plain httpx
-    import httpx
+    try:
+        import httpx
+    except ImportError:  # minimal installs: remote MCP disabled, stdio still works
+        httpx = None  # type: ignore[assignment]
 
 PROTOCOL_VERSION = "2024-11-05"
 RESULT_LIMIT = 16_000
@@ -588,6 +591,11 @@ class _HttpClient(_BaseClient):
     async def connect(self) -> None:
         if not self.config.url:
             raise RuntimeError(f"MCP server '{self.config.name}' has no url")
+        if httpx is None:
+            raise RuntimeError(
+                f"MCP server '{self.config.name}' needs the httpx package "
+                "(pip install httpx)"
+            )
         self.client = httpx.AsyncClient(follow_redirects=True)
         await self.request("initialize", self._init_params(), INIT_TIMEOUT)
         await self.notify("notifications/initialized")

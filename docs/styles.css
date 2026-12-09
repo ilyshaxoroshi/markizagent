@@ -1162,6 +1162,55 @@ kbd {
   line-height: 1.55;
 }
 
+/* ── android / termux ────────────────────────────────────────────────────── */
+.android-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 40px;
+  margin-top: 22px;
+  padding: 30px 34px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.03), transparent 60%), var(--panel);
+}
+
+.android-copy h3 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+
+.android-copy p {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.android-command .code-line {
+  margin-top: 0;
+  align-items: flex-start;
+}
+
+.android-command .code-line code {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+
+.android-note {
+  margin: 12px 2px 0;
+  color: var(--faint);
+  font-size: 0.74rem;
+}
+
+.android-note a {
+  color: var(--accent-bright);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ── commands ────────────────────────────────────────────────────────────── */
 .commands-panel {
   display: grid;
@@ -1383,8 +1432,14 @@ kbd {
 
   .voice-grid,
   .install-layout,
-  .commands-panel {
+  .commands-panel,
+  .android-panel {
     grid-template-columns: 1fr;
+  }
+
+  .android-panel {
+    gap: 20px;
+    padding: 24px;
   }
 
   .voice-copy {

@@ -14,9 +14,12 @@ import json
 import math
 import os
 import shutil
+import subprocess
+import tempfile
 import threading
 import time
 import urllib.request
+import wave
 import zipfile
 from pathlib import Path
 from typing import Any, Callable
@@ -47,6 +50,16 @@ class VoiceError(RuntimeError):
     """A user-facing voice input failure."""
 
 
+def is_termux() -> bool:
+    """Whether we are running inside Android's Termux environment."""
+    prefix = os.environ.get("PREFIX") or ""
+    return bool(
+        os.environ.get("TERMUX_VERSION")
+        or "com.termux" in prefix
+        or shutil.which("termux-microphone-record")
+    )
+
+
 def speech_language() -> str:
     """Return the speech language, e.g. ``ru-RU``.
 
@@ -66,6 +79,10 @@ def speech_language() -> str:
                 return code.replace("_", "-")
         except Exception:
             pass
+    for env_name in ("LC_ALL", "LC_CTYPE", "LANG"):
+        value = (os.environ.get(env_name) or "").split(".")[0].split("@")[0].strip()
+        if value and value not in {"C", "POSIX"}:
+            return value.replace("_", "-")
     try:
         import locale
 
@@ -354,6 +371,100 @@ def record_microphone(
     if len(audio) < SAMPLE_RATE * SAMPLE_WIDTH * 0.15:
         raise VoiceError("No speech detected.")
     return audio
+
+
+def _pcm16_mono_16k(raw: bytes, channels: int, rate: int, width: int) -> bytes:
+    """Convert 16-bit PCM to mono 16 kHz (naive linear resampling)."""
+    if width != 2:
+        raise VoiceError("Microphone returned audio in an unsupported format.")
+    samples = array.array("h")
+    samples.frombytes(raw[: len(raw) - (len(raw) % 2)])
+    if channels > 1:
+        mono = array.array(
+            "h",
+            (
+                int(sum(samples[i : i + channels]) / channels)
+                for i in range(0, len(samples) - channels + 1, channels)
+            ),
+        )
+        samples = mono
+    if rate == SAMPLE_RATE or len(samples) < 2:
+        return samples.tobytes()
+    out_len = max(1, int(round(len(samples) * SAMPLE_RATE / rate)))
+    converted = array.array("h", bytes(2 * out_len))
+    for i in range(out_len):
+        src = i * rate / SAMPLE_RATE
+        lo = int(src)
+        hi = min(lo + 1, len(samples) - 1)
+        frac = src - lo
+        converted[i] = int(samples[lo] * (1.0 - frac) + samples[hi] * frac)
+    return converted.tobytes()
+
+
+def record_termux(
+    stop_event: threading.Event | None = None,
+    seconds: float | None = None,
+) -> bytes:
+    """Record with Termux:API (``termux-microphone-record``) and return PCM.
+
+    Android has no PortAudio/Vosk in the Termux Python environment, so this is
+    the batch fallback: record up to ``seconds``, then transcribe with Google.
+    Requires the Termux:API Android app and the ``flac`` package for the
+    SpeechRecognition encoder.
+    """
+    command = shutil.which("termux-microphone-record")
+    if not command:
+        raise VoiceError(
+            "Termux voice needs the Termux:API app plus `pkg install termux-api flac`."
+        )
+    duration = int(seconds or _seconds("MARKIZ_SPEECH_LIMIT", DEFAULT_PHRASE_LIMIT))
+    duration = max(1, min(duration, 120))
+    stop = stop_event or threading.Event()
+
+    handle, name = tempfile.mkstemp(suffix=".wav", prefix="markiz-voice-")
+    os.close(handle)
+    path = Path(name)
+    try:
+        try:
+            proc = subprocess.Popen(
+                [command, "-f", str(path), "-l", str(duration)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError as exc:
+            raise VoiceError(f"Could not start the Termux recorder: {exc}") from exc
+        while proc.poll() is None:
+            if stop.is_set():
+                proc.terminate()
+                break
+            time.sleep(0.1)
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+        if not path.is_file() or path.stat().st_size < 44:
+            raise VoiceError(
+                "Termux recorder produced no audio. Is the Termux:API app installed?"
+            )
+        try:
+            with wave.open(str(path), "rb") as wav:
+                frames = wav.readframes(wav.getnframes())
+                channels, rate, width = (
+                    wav.getnchannels(),
+                    wav.getframerate(),
+                    wav.getsampwidth(),
+                )
+        except (wave.Error, EOFError) as exc:
+            raise VoiceError(f"Bad audio from the Termux recorder: {exc}") from exc
+        if len(frames) < SAMPLE_RATE * SAMPLE_WIDTH * 0.15:
+            raise VoiceError("No speech detected.")
+        return _pcm16_mono_16k(frames, channels, rate, width)
+    finally:
+        try:
+            path.unlink()
+        except OSError:
+            pass
 
 
 def transcribe_audio(audio: bytes, language: str | None = None) -> str:
